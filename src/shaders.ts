@@ -439,7 +439,11 @@ export const sign = {
   float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
   float I(vec2 p){ return seg(p,vec2(0,-1),vec2(0,1)); }
   float L(vec2 p){ return min(I(p),seg(p,vec2(0,-1),vec2(1.2,-1))); }
-  float Q(vec2 p){ return min(abs(length(p)-1.),seg(p,vec2(.4,-.4),vec2(1.05,-1.05))); }
+  /* The logo: a ring with a drip running from it. */
+  float Q(vec2 p){
+    float drip=seg(p,vec2(.55,-.84),vec2(.55,-1.42)), bead=length(p-vec2(.55,-1.5))-.1;
+    return min(abs(length(p)-1.),min(drip,bead));
+  }
   float U(vec2 p){ p.y+=.15; p.x=abs(p.x); return p.y<0.?abs(length(p)-.85):seg(p,vec2(.85,0),vec2(.85,1.15)); }
   float D(vec2 p){
     vec2 q=p-vec2(.5,0);
@@ -475,15 +479,15 @@ export const sign = {
     p.y+=.04*sin(p.x*.9-uTime*1.1);
     float d, y;
     if(uStack>.5){
-      float top=liquid(p+vec2(4.8,-1.45)), low=state(p+vec2(4.32,1.45));
-      d=min(top,low); y=p.y>0.?p.y-1.45:p.y+1.45;
+      float top=liquid(p+vec2(4.8,-1.65)), low=state(p+vec2(4.32,1.65));
+      d=min(top,low); y=p.y>0.?p.y-1.65:p.y+1.65;
     } else { d=min(liquid(p+vec2(9.95,0)),state(p-vec2(1.3,0))); y=p.y; }
     /* They fill from the bottom. */
     float level=mix(-1.35,1.5,uLit)+.12*sin(p.x*2.2+uTime*3.)*(1.-uLit)+8.*smoothstep(.93,1.,uLit);
     float full=smoothstep(.06,-.06,y-level);
-    float core=smoothstep(.155,.115,d);
-    float glow=.32*exp(-max(d-.1,0.)*4.2)+.1*exp(-d*1.4);
-    vec3 glass=vec3(.09,.085,.2)*smoothstep(.155,.125,d)*(.35+.65*smoothstep(.06,.12,d));
+    float core=smoothstep(.19,.155,d);
+    float glow=.32*exp(-max(d-.14,0.)*4.2)+.1*exp(-d*1.4);
+    vec3 glass=vec3(.09,.085,.2)*smoothstep(.19,.16,d)*(.35+.65*smoothstep(.09,.155,d));
     vec3 col=glass*(1.-full)+full*(mix(uA,vec3(1.),.72)*core+uA*glow*(.75+.35*uPulse));
     gl_FragColor=vec4(col*e.x*e.y,1.);
   }`,
@@ -518,9 +522,9 @@ export const countdown = {
       float d=texture2D(uAtlas,st).r+length(q-c);
       float level=mix(-1.35,1.3,uFill[i])+.1*sin(q.x*4.+uTime*5.)*(1.-uFill[i])+8.*smoothstep(.93,1.,uFill[i]);
       float full=smoothstep(.06,-.06,q.y-level);
-      float core=smoothstep(.155,.115,d);
-      float glow=.32*exp(-max(d-.1,0.)*4.2)+.1*exp(-d*1.8);
-      vec3 glass=vec3(.16,.13,.26)*smoothstep(.155,.125,d)*(.35+.65*smoothstep(.06,.12,d));
+      float core=smoothstep(.19,.155,d);
+      float glow=.32*exp(-max(d-.14,0.)*4.2)+.1*exp(-d*1.8);
+      vec3 glass=vec3(.16,.13,.26)*smoothstep(.19,.16,d)*(.35+.65*smoothstep(.09,.155,d));
       vec3 lit=glass*(1.-full)+full*(mix(uA,vec3(1.),.72)*core+uA*glow*(.75+.35*uPulse));
       col=1.-(1.-min(col,vec3(1.)))*(1.-min(lit,vec3(1.)));
     }

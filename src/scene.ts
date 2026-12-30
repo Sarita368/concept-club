@@ -431,7 +431,7 @@ export class ClubScene {
       this.labels.push(m);
       this.counter.add(m);
       // The first drawing may happen before the web font arrives.
-      void document.fonts.load("600 92px 'Anybody Variable'", word).then(() => {
+      void document.fonts.load("600 84px Sora", word).then(() => {
         uText.value.dispose();
         uText.value = labelTexture(word);
         this.poke();
@@ -443,20 +443,20 @@ export class ClubScene {
   /** One row of four on wide screens, two rows of two on phones. */
   private layoutCounter(aspect: number, visible: number, tan: number) {
     const grid = aspect < 0.8;
-    const gapX = grid ? 4.1 : 3.95;
+    const gapX = grid ? 4.25 : 4.15;
     const gapY = 3.4;
     for (let i = 0; i < 4; i++) {
       const x = grid ? (i % 2 ? 0.5 : -0.5) * gapX : (i - 1.5) * gapX;
       const y = grid ? (i < 2 ? 0.5 : -0.5) * gapY + 0.4 : 0;
-      this.u.uAtDigit.value[i * 2].set(x - 1.325, y);
-      this.u.uAtDigit.value[i * 2 + 1].set(x + 0.225, y);
+      this.u.uAtDigit.value[i * 2].set(x - 1.39, y);
+      this.u.uAtDigit.value[i * 2 + 1].set(x + 0.29, y);
       this.labels[i].position.set(x, y - 1.6, 0);
     }
-    this.u.uSize.value.set(grid ? 11 : 19, grid ? 9.6 : 5.4);
+    this.u.uSize.value.set(grid ? 11.4 : 19.8, grid ? 9.6 : 5.4);
     // The shader works in metres on this plane, so resize its corners rather than scale it.
     this.digits.geometry.dispose();
     this.digits.geometry = new PlaneGeometry(this.u.uSize.value.x, this.u.uSize.value.y);
-    let scale = Math.min(grid ? 0.92 : 1.12, (visible * (grid ? 0.8 : 0.78)) / (grid ? 6.8 : 14.5));
+    let scale = Math.min(grid ? 0.92 : 1.12, (visible * (grid ? 0.8 : 0.78)) / (grid ? 7.1 : 15.1));
     let y = 4.5;
     if (grid) {
       // Fit between the crowd and the event text, which ends about 165px down.

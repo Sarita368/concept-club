@@ -56,4 +56,4 @@ the page counts down to the next Saturday night by itself.
 The dancers are built from the MakeHuman base mesh, whose assets are CC0 (public domain).
 The music is "Club" by BLESKSOUND, from [Pixabay](https://pixabay.com/music/search/club/) under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/).
-Three.js is MIT licensed and the Anybody typeface is under the SIL Open Font License.
+Three.js is MIT licensed and the Sora typeface is under the SIL Open Font License (`src/fonts/OFL.txt`).

@@ -1,4 +1,3 @@
-import '@fontsource-variable/anybody/standard.css';
 import './style.css';
 import { gels } from './gels';
 import { Sound } from './sound';

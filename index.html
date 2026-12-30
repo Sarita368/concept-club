@@ -14,10 +14,13 @@
 
     <header class="bar">
       <div class="brand">
-        <svg class="wordmark" viewBox="-0.2 -1.25 20.3 2.5" aria-hidden="true">
-          <path d="M0 -1V1h1.2M1.75 -1V1M4.4 0a1 1 0 1 0 -2 0a1 1 0 1 0 2 0M3.8 .4L4.45 1.05M5.1 -1V.15a.85 .85 0 0 0 1.7 0V-1M7.45 -1V1M8.1 -1V1h.5a1 1 0 0 0 0 -2zM12.45 -1h-.7a.5 .5 0 0 0 0 1h.3a.5 .5 0 0 1 0 1h-.7M13 -1h1.5M13.75 -1V1M14.8 1L15.65 -1L16.5 1M15.05 .4h1.2M16.8 -1h1.5M17.55 -1V1M19.9 -1h-1.15V1h1.15M18.75 0h1" />
+        <svg class="wordmark" viewBox="-0.2 -1.25 20.3 3.15" aria-hidden="true">
+          <!-- The Q holds liquid and drips: it is the logo on its own in favicon.svg -->
+          <path class="pour" d="M2.55 .12q.43 -.3 .85 0t.85 0a.86 .86 0 0 1 -1.7 0z" />
+          <path d="M0 -1V1h1.2M1.75 -1V1M4.4 0a1 1 0 1 0 -2 0a1 1 0 1 0 2 0M5.1 -1V.15a.85 .85 0 0 0 1.7 0V-1M7.45 -1V1M8.1 -1V1h.5a1 1 0 0 0 0 -2zM12.45 -1h-.7a.5 .5 0 0 0 0 1h.3a.5 .5 0 0 1 0 1h-.7M13 -1h1.5M13.75 -1V1M14.8 1L15.65 -1L16.5 1M15.05 .4h1.2M16.8 -1h1.5M17.55 -1V1M19.9 -1h-1.15V1h1.15M18.75 0h1" />
+          <path class="drip" d="M3.95 .9V1.45" />
+          <circle class="pour" cx="3.95" cy="1.52" r=".27" />
         </svg>
-        <p>Concept project by <a href="https://bescode.co.uk">Bescode</a></p>
       </div>
       <button id="skip" class="btn" type="button">Skip intro</button>
       <button id="back" class="btn" type="button">Leave</button>
@@ -42,6 +45,7 @@
         <button id="sound" class="btn" type="button">Sound <span>off</span></button>
         <button id="motion" class="btn" type="button">Motion <span>on</span></button>
       </div>
+      <p class="credit">Website by <a href="https://bescode.co.uk" aria-label="Bescode"><b>Bes</b>code</a></p>
     </footer>
     <p id="live" class="sr" aria-live="polite"></p>
     <script type="module" src="/src/main.ts"></script>

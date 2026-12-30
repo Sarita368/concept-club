@@ -1,4 +1,13 @@
+/* Google Fonts' Sora, kept in the project so nothing loads from elsewhere */
+@font-face {
+  font-family: Sora;
+  src: url('./fonts/sora.woff2') format('woff2');
+  font-weight: 100 800;
+  font-display: swap;
+}
+
 :root {
+  --lilac: #9b85ff;
   --void: #07041f;
   --congo: #1a0f5c;
   --ice: #e6f5ff;
@@ -26,7 +35,7 @@ body {
 body {
   background: var(--void);
   color: var(--ice);
-  font: 450 1rem/1.45 'Anybody Variable', system-ui, sans-serif;
+  font: 500 1rem/1.45 Sora, system-ui, sans-serif;
 }
 
 p {
@@ -111,29 +120,64 @@ body::before {
 
 .wordmark {
   display: block;
-  width: 11rem;
+  width: 13rem;
   fill: none;
   stroke: var(--ice);
-  stroke-width: 0.32;
+  stroke-width: 0.38;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
-.brand p {
-  margin-top: 0.35rem;
+.pour {
+  fill: var(--gel-a);
+  stroke: none;
+  transition: fill 0.4s;
+}
+
+/* The Q's drip */
+.drip {
+  stroke: var(--gel-a);
+  transition: stroke 0.4s;
+}
+
+.credit {
   color: var(--mist);
   font-size: 0.875rem;
+  pointer-events: auto;
+}
+
+.credit a {
+  color: var(--ice);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.credit a:hover {
+  text-decoration: underline;
+}
+
+.credit b {
+  color: var(--lilac);
+}
+
+@media (min-width: 46rem) {
+  .credit {
+    position: absolute;
+    right: var(--edge);
+    bottom: max(1.6rem, env(safe-area-inset-bottom));
+  }
 }
 
 .btn {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
   border: 1px solid rgb(185 187 224 / 0.45);
-  border-radius: 0.3rem;
+  border-radius: 2rem;
   background: rgb(7 4 31 / 0.72);
   color: var(--ice);
   font: inherit;
-  font-weight: 560;
+  font-weight: 600;
+  font-size: 0.9375rem;
   white-space: nowrap;
   cursor: pointer;
 }
@@ -172,7 +216,7 @@ body::before {
   color: var(--ice);
   font: inherit;
   font-size: 1.25rem;
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.15;
   cursor: pointer;
   transition:
@@ -204,8 +248,7 @@ body::before {
 
 .event h2 {
   margin: 0;
-  font-size: 1.75rem;
-  font-stretch: 125%;
+  font-size: 2rem;
   font-weight: 700;
   line-height: 1.1;
 }
@@ -284,20 +327,21 @@ body.no-gl {
     inset: calc(max(1rem, env(safe-area-inset-top)) + 4rem) var(--edge) auto;
   }
   .event h2 {
-    font-size: 1.5rem;
+    font-size: 1.75rem;
   }
   .event p {
-    margin-top: 0.15rem;
+    margin-top: 0.2rem;
+    font-size: 0.9375rem;
   }
 }
 
 @media (max-width: 26rem) {
   .btn {
-    padding-inline: 0.6rem;
-    font-size: 0.9375rem;
+    padding-inline: 0.65rem;
+    font-size: 0.8125rem;
   }
   .wordmark {
-    width: 10rem;
+    width: 11.5rem;
   }
 }
 

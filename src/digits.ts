@@ -67,7 +67,7 @@ export function labelTexture(text: string): CanvasTexture {
   g.fillStyle = '#000';
   g.fillRect(0, 0, 512, 128);
   g.fillStyle = '#fff';
-  g.font = "600 92px 'Anybody Variable', system-ui, sans-serif";
+  g.font = "600 84px Sora, system-ui, sans-serif";
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText(text, 256, 66);
