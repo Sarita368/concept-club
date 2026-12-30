@@ -129,6 +129,17 @@ export const simVert = /* glsl */ `
 varying vec2 vUv;
 void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
 
+const heart = /* glsl */ `
+/* 1 inside a heart about one unit tall, soft at the edge. */
+float heart(vec2 p){
+  p=vec2(abs(p.x),p.y+.55);
+  float d;
+  if(p.y+p.x>1.) d=length(p-vec2(.25,.75))-.35355;
+  else { vec2 a=p-vec2(0.,1.), b=p-.5*max(p.x+p.y,0.); d=sqrt(min(dot(a,a),dot(b,b)))*sign(p.x-p.y); }
+  return smoothstep(.05,-.07,d);
+}
+`;
+
 const strip = /* glsl */ `
 /* The left, back and right walls unrolled into one 70 m strip. */
 vec2 stripUv(vec3 w){
@@ -142,6 +153,7 @@ export const floorSim = /* glsl */ `
 uniform sampler2D uTex, uWalls; uniform vec2 uTexel; uniform float uFlow;
 uniform vec4 uAt[MAX]; uniform vec2 uDye[MAX];
 varying vec2 vUv;
+${heart}
 void main(){
   vec4 c=texture2D(uTex,vUv);
   vec4 l=texture2D(uTex,vUv-vec2(uTexel.x,0.)), r=texture2D(uTex,vUv+vec2(uTexel.x,0.));
@@ -163,10 +175,11 @@ void main(){
     h-=.012*step(.3,w.x+w.y);
   }
   for(int i=0;i<MAX;i++){
-    if(uAt[i].z<=0.) continue;
-    vec2 q=(p-uAt[i].xy)/uAt[i].z; float g=exp(-dot(q,q));
+    if(uAt[i].z==0.) continue;
+    vec2 q=(p-uAt[i].xy)/abs(uAt[i].z); float g=exp(-dot(q,q));
     h+=uAt[i].w*g*uFlow;
-    dye+=uDye[i]*g;
+    /* Stretched away from the viewer, so it still reads as a heart at this angle. */
+    dye+=uDye[i]*(uAt[i].z<0.?heart(vec2(q.x,-q.y*.62)):g);
   }
   gl_FragColor=vec4(clamp(h,-1.5,1.5),was,min(dye,vec2(1.6)));
 }`;
@@ -177,6 +190,7 @@ export const wallSim = /* glsl */ `
 uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFlow;
 uniform vec4 uAt[MAX]; uniform vec2 uDye[MAX];
 varying vec2 vUv;
+${heart}
 float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
 float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
 void main(){
@@ -192,9 +206,9 @@ void main(){
   next=mix(next,side*.5,.012);
   next=mix(c,max(next,0.),uFlow);
   for(int i=0;i<MAX;i++){
-    if(uAt[i].z<=0.) continue;
-    vec2 q=(vec2(u,y)-uAt[i].xy)/uAt[i].z;
-    next+=uDye[i]*exp(-dot(q,q)*1.4);
+    if(uAt[i].z==0.) continue;
+    vec2 q=(vec2(u,y)-uAt[i].xy)/abs(uAt[i].z);
+    next+=uDye[i]*(uAt[i].z<0.?heart(q):exp(-dot(q,q)*1.4));
   }
   gl_FragColor=vec4(min(next,vec2(1.6)),0.,1.);
 }`;
@@ -340,7 +354,7 @@ export const crowd = {
 export const sign = {
   vert: basicVert,
   frag: /* glsl */ `
-  uniform vec3 uA; uniform float uLit, uPulse, uStack, uTime; varying vec3 vPos;
+  uniform vec3 uA; uniform float uLit, uPulse, uStack, uTime, uShow; varying vec3 vPos;
   float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
   float I(vec2 p){ return seg(p,vec2(0,-1),vec2(0,1)); }
   float L(vec2 p){ return min(I(p),seg(p,vec2(0,-1),vec2(1.2,-1))); }
@@ -373,6 +387,7 @@ export const sign = {
   void main(){
     vec2 p=vPos.xy;
     vec2 e=smoothstep(vec2(0.),vec2(1.4),(uStack>.5?vec2(6.6,4.6):vec2(12.3,3.2))-abs(p));
+    e.x*=uShow;
     if(e.x*e.y<=0.) discard;
     /* The letters sway like a surface that has just settled. */
     p.x+=.028*sin(p.y*1.5+p.x*.5+uTime*1.3);
@@ -402,4 +417,42 @@ export const glowRing = {
     float g=smoothstep(.07,.04,d)+.3*exp(-d*4.);
     gl_FragColor=vec4(mix(uA,vec3(1.),smoothstep(.07,.0,d)*.6)*g*(.55+.3*uPulse),1.);
   }`,
+};
+
+/** The countdown: eight digits from the atlas in digits.ts, each filling from the bottom. */
+export const countdown = {
+  vert: basicVert,
+  frag: /* glsl */ `
+  uniform vec3 uA; uniform float uPulse, uTime, uShow; uniform sampler2D uAtlas;
+  uniform vec2 uSize, uAtDigit[8]; uniform float uDigit[8], uFill[8];
+  varying vec3 vPos;
+  void main(){
+    vec2 p=vPos.xy; vec3 col=vec3(0.);
+    p.x+=.022*sin(p.y*1.7+p.x*.5+uTime*1.3);
+    p.y+=.03*sin(p.x*.9-uTime*1.1);
+    for(int i=0;i<8;i++){
+      vec2 q=p-uAtDigit[i];
+      vec2 c=clamp(q,vec2(-.55,-1.55),vec2(1.65,1.55));
+      vec2 st=vec2((uDigit[i]+(c.x+.6)/2.3)/10.,(c.y+1.6)/3.2);
+      float d=texture2D(uAtlas,st).r+length(q-c);
+      float level=mix(-1.35,1.3,uFill[i])+.1*sin(q.x*4.+uTime*5.)*(1.-uFill[i])+8.*smoothstep(.93,1.,uFill[i]);
+      float full=smoothstep(.06,-.06,q.y-level);
+      float core=smoothstep(.155,.115,d);
+      float glow=.32*exp(-max(d-.1,0.)*4.2)+.1*exp(-d*1.8);
+      vec3 glass=vec3(.16,.13,.26)*smoothstep(.155,.125,d)*(.35+.65*smoothstep(.06,.12,d));
+      vec3 lit=glass*(1.-full)+full*(mix(uA,vec3(1.),.72)*core+uA*glow*(.75+.35*uPulse));
+      col=1.-(1.-min(col,vec3(1.)))*(1.-min(lit,vec3(1.)));
+    }
+    vec2 e=smoothstep(vec2(0.),vec2(1.2),uSize*.5-abs(vPos.xy));
+    gl_FragColor=vec4(col*uShow*e.x*e.y,1.);
+  }`,
+};
+
+export const label = {
+  vert: /* glsl */ `
+  varying vec2 vUv;
+  void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+  frag: /* glsl */ `
+  uniform vec3 uA; uniform float uShow; uniform sampler2D uText; varying vec2 vUv;
+  void main(){ gl_FragColor=vec4(texture2D(uText,vUv).r*mix(uA,vec3(1.),.6)*uShow,1.); }`,
 };

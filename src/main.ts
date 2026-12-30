@@ -2,6 +2,7 @@ import '@fontsource-variable/anybody/standard.css';
 import './style.css';
 import { gels } from './gels';
 import { Sound } from './sound';
+import { nextEvent, timeLeft } from './event';
 import type { ClubScene } from './scene';
 
 type Stage = 'door' | 'opening' | 'inside';
@@ -85,6 +86,33 @@ async function openDoor() {
   await club.open();
   // Skip may have finished the journey first.
   if ((stage as Stage) === 'opening' && !cutting) arrive();
+}
+
+/* ---- Event and countdown ---- */
+
+let event = nextEvent();
+
+function showEvent() {
+  $('event-name').textContent = event.name;
+  $('event-about').textContent = `${event.about}.`;
+  $('event-when').textContent = event.when;
+  club?.setHearts(event.hearts);
+}
+
+function tick() {
+  const now = Date.now();
+  if (now >= event.end.getTime()) {
+    event = nextEvent();
+    showEvent();
+  }
+  const left = timeLeft(event, now);
+  club?.setCountdown(left);
+  const units = ['day', 'hour', 'minute', 'second'];
+  $('timer').textContent = left.some(Boolean)
+    ? `${left.map((n, i) => `${n} ${units[i]}${n === 1 ? '' : 's'}`).join(', ')} to go`
+    : 'The doors are open now';
+  // Wake just after the next whole second.
+  setTimeout(tick, 1005 - (Date.now() % 1000));
 }
 
 /* ---- Buttons ---- */
@@ -177,6 +205,8 @@ const noGl = () => {
 };
 setStage('door');
 applyMotion();
+showEvent();
+tick();
 
 const ready = import('./scene')
   .then(({ ClubScene }) => {
@@ -187,6 +217,8 @@ const ready = import('./scene')
       onLost: noGl,
     });
     applyMotion();
+    club.setHearts(event.hearts);
+    club.setCountdown(timeLeft(event));
   })
   .catch((err) => {
     console.warn('3D scene unavailable, showing the still version.', err);

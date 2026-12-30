@@ -6,6 +6,7 @@ import {
   ColorManagement,
   CustomBlending,
   CylinderGeometry,
+  Group,
   DoubleSide,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -30,6 +31,7 @@ import {
 import type { BufferGeometry, IUniform } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as sh from './shaders';
+import { digitAtlas, labelTexture } from './digits';
 import { Drops, splat, stripU } from './drops';
 import { Liquid, ROOM, STRIP } from './liquid';
 import { gels } from './gels';
@@ -75,6 +77,13 @@ export class ClubScene {
   private pools = Array.from({ length: RING }, () => new Vector4());
   private door!: Mesh;
   private sign!: Mesh;
+  private counter = new Group();
+  private digits!: Mesh;
+  private labels: Mesh[] = [];
+  private shown = [0, 0, 0, 0, 0, 0, 0, 0];
+  private fills = [1, 1, 1, 1, 1, 1, 1, 1];
+  private swap = 0; // 0 = the club's name on the wall, 1 = the countdown
+  private hearts = false;
   private crowds: InstancedMesh[] = [];
   private floor!: Mesh;
   private liquid: Liquid;
@@ -94,6 +103,12 @@ export class ClubScene {
     uOpen: { value: 0 },
     uLit: { value: 0 },
     uStack: { value: 0 },
+    uSignShow: { value: 1 },
+    uCountShow: { value: 0 },
+    uSize: { value: new Vector2(17, 5) },
+    uAtDigit: { value: Array.from({ length: 8 }, () => new Vector2()) },
+    uDigit: { value: new Array<number>(8).fill(0) },
+    uFill: { value: new Array<number>(8).fill(0) },
     uTorch: { value: new Vector2(-1.5, 2) },
   } satisfies Record<string, IUniform>;
 
@@ -150,6 +165,7 @@ export class ClubScene {
     this.liquid.clear();
     this.drops.clear();
     this.spilled = inside;
+    this.swap = inside ? 1 : 0;
     if (inside) {
       this.seed();
       this.liquid.settle(150);
@@ -160,6 +176,23 @@ export class ClubScene {
   setCalm(v: boolean) {
     this.calm = v;
     this.poke();
+  }
+
+  setHearts(v: boolean) {
+    this.hearts = this.drops.hearts = v;
+  }
+
+  /** Days, hours, minutes, seconds. A digit refills when it changes. */
+  setCountdown(parts: number[]) {
+    const next = parts.flatMap((n) => [Math.floor(n / 10) % 10, n % 10]);
+    next.forEach((n, i) => {
+      if (n === this.shown[i]) return;
+      this.shown[i] = n;
+      this.u.uDigit.value[i] = n;
+      if (!this.calm) this.fills[i] = 0;
+    });
+    // With motion off nothing else redraws the room, so show the new time once.
+    this.wake = Math.max(this.wake, performance.now() + 60);
   }
 
   setGel(g: Gel, flash = true) {
@@ -247,8 +280,8 @@ export class ClubScene {
   }
 
   private stain(hit: { on: string; p: Vector3 }, r: number, which: number) {
-    if (hit.on === 'wall') splat(this.liquid, hit.p, r, which);
-    else this.liquid.onFloor(hit.p.x, hit.p.z, r * 3, 1.1, which, 0);
+    if (hit.on === 'wall') splat(this.liquid, hit.p, r * 0.8, which, this.hearts);
+    else this.liquid.onFloor(hit.p.x, hit.p.z, this.hearts ? -r * 7 : r * 3, 1.1, which, 0);
   }
 
   /** Holding pours a line of liquid; just moving a mouse only disturbs the surface. */
@@ -281,6 +314,9 @@ export class ClubScene {
     if (b % 2 === 0) {
       const a = Math.random() * Math.PI;
       this.drops.fall(Math.cos(a) * 5.4, RIG.y, RIG.z + 1 + Math.sin(a) * 6 * 0.9, 0.13 + Math.random() * 0.09, (b / 2) % 2);
+    }
+    if (this.hearts && b % 10 === 5) {
+      this.liquid.onWall(Math.random() * STRIP, 3.5 + Math.random() * 4.5, -1.1 - Math.random() * 0.9, 1.4, (b / 5) % 2 > 1 ? 1 : 0);
     }
     if (b % 6 === 0) this.pourWall(Math.random() * STRIP, 0.6 + Math.random() * 0.9, (b / 6) % 2);
   }
@@ -345,8 +381,9 @@ export class ClubScene {
     this.drops = new Drops(this.liquid, this.material(sh.drop, { uA, uB }));
     s.add(this.drops.mesh);
 
-    this.sign = new Mesh(new PlaneGeometry(26, 11), this.material(sh.sign, { uA, uPulse, uLit, uStack, uTime }, true));
+    this.sign = new Mesh(new PlaneGeometry(26, 11), this.material(sh.sign, { uA, uPulse, uLit, uStack, uTime, uShow: this.u.uSignShow }, true));
     s.add(this.sign);
+    this.buildCounter();
 
     const ringGlow = new Mesh(new PlaneGeometry(15, 15), this.material(sh.glowRing, { uA, uPulse }, true));
     ringGlow.rotation.x = Math.PI / 2;
@@ -384,6 +421,58 @@ export class ClubScene {
     }
 
     this.buildCrowd({ uA, uB, uPulse, uBeat, uDance });
+  }
+
+  private buildCounter() {
+    const { uA, uPulse, uTime, uSize, uAtDigit, uDigit, uFill, uCountShow: uShow } = this.u;
+    this.digits = new Mesh(
+      new PlaneGeometry(1, 1),
+      this.material(sh.countdown, { uA, uPulse, uTime, uShow, uSize, uAtDigit, uDigit, uFill, uAtlas: { value: digitAtlas() } }, true),
+    );
+    this.counter.add(this.digits);
+    const words = ['days', 'hours', 'minutes', 'seconds'];
+    for (const word of words) {
+      const uText = { value: labelTexture(word) };
+      const m = new Mesh(new PlaneGeometry(3.4, 0.85), this.material(sh.label, { uA, uShow, uText }, true));
+      this.labels.push(m);
+      this.counter.add(m);
+      // The first drawing may happen before the web font arrives.
+      void document.fonts.load("600 92px 'Anybody Variable'", word).then(() => {
+        uText.value.dispose();
+        uText.value = labelTexture(word);
+        this.poke();
+      });
+    }
+    this.scene.add(this.counter);
+  }
+
+  /** One row of four on wide screens, two rows of two on phones. */
+  private layoutCounter(aspect: number, visible: number, tan: number) {
+    const grid = aspect < 0.8;
+    const gapX = grid ? 4.1 : 3.95;
+    const gapY = 3.4;
+    for (let i = 0; i < 4; i++) {
+      const x = grid ? (i % 2 ? 0.5 : -0.5) * gapX : (i - 1.5) * gapX;
+      const y = grid ? (i < 2 ? 0.5 : -0.5) * gapY + 0.4 : 0;
+      this.u.uAtDigit.value[i * 2].set(x - 1.325, y);
+      this.u.uAtDigit.value[i * 2 + 1].set(x + 0.225, y);
+      this.labels[i].position.set(x, y - 1.6, 0);
+    }
+    this.u.uSize.value.set(grid ? 11 : 19, grid ? 9.6 : 5.4);
+    // The shader works in metres on this plane, so resize its corners rather than scale it.
+    this.digits.geometry.dispose();
+    this.digits.geometry = new PlaneGeometry(this.u.uSize.value.x, this.u.uSize.value.y);
+    let scale = Math.min(grid ? 0.92 : 1.12, (visible * (grid ? 0.8 : 0.78)) / (grid ? 6.8 : 14.5));
+    let y = 4.5;
+    if (grid) {
+      // Fit between the crowd and the event text, which ends about 165px down.
+      const angle = Math.atan((1 - 330 / innerHeight) * tan) - Math.atan(1.2 / 15.5);
+      const top = 3.2 + 15.5 * Math.tan(angle);
+      scale = Math.min(scale, (top - 2.5) / 6.15);
+      y = 2.5 + scale * 2.9;
+    }
+    this.counter.scale.setScalar(scale);
+    this.counter.position.set(0, y, -17);
   }
 
   private buildCrowd(uniforms: Record<string, IUniform>) {
@@ -469,6 +558,7 @@ export class ClubScene {
     this.u.uStack.value = stacked ? 1 : 0;
     const visible = 2 * tan * aspect * 15.5;
     const scale = Math.min(stacked ? 1.15 : 0.95, (visible * 0.84) / (stacked ? 10 : 20.2));
+    this.layoutCounter(aspect, visible, tan);
     this.sign.scale.setScalar(scale);
     this.sign.position.set(0, stacked ? Math.max(4.9, 2.3 + scale * 2.7) : 4.1, -17);
 
@@ -508,7 +598,19 @@ export class ClubScene {
 
     const p = this.progress;
     u.uOpen.value = smooth(0.02, 0.5, p);
-    u.uLit.value = smooth(0.5, 0.95, p);
+    // The name drains away a few seconds after you arrive, and the countdown fills in its place.
+    if (this.calm && p === 1) this.swap = 1;
+    else if (p === 1) this.swap = Math.min(1, this.swap + dt / 6);
+    const w = this.swap;
+    u.uLit.value = smooth(0.5, 0.95, p) * (1 - smooth(0.45, 0.66, w));
+    u.uSignShow.value = 1 - smooth(0.62, 0.72, w);
+    u.uCountShow.value = smooth(0.7, 0.78, w);
+    this.sign.visible = w < 0.72;
+    this.counter.visible = w > 0.7;
+    this.fills.forEach((f, i) => {
+      this.fills[i] = this.calm ? 1 : Math.min(1, f + raw / 0.4);
+      u.uFill.value[i] = this.fills[i] * smooth(0.74 + i * 0.012, 0.9 + i * 0.012, w);
+    });
     this.opt.onOpen(u.uOpen.value);
     this.moveCamera(p, dt);
     this.aimLights(p, beat, dt, now);

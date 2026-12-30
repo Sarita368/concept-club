@@ -114,7 +114,7 @@ export class Liquid {
     this.clear();
   }
 
-  /** x and z in metres; which: 0 = colour a, 1 = colour b. */
+  /** x and z in metres; which: 0 = colour a, 1 = colour b. A negative radius stamps a heart. */
   onFloor(x: number, z: number, radius: number, amount: number, which: number, ripple: number) {
     this.pool.queue.push(this.stamp(x, z, radius, ripple, amount, which));
   }

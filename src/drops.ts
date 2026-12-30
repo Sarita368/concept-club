@@ -24,6 +24,7 @@ export function stripU(p: Vector3): number {
 
 /** Liquid in the air: falls, gets thrown, and becomes ripples or runs when it lands. */
 export class Drops {
+  hearts = false;
   readonly mesh: InstancedMesh;
   private drops: Drop[] = Array.from({ length: COUNT }, () => ({
     live: false,
@@ -85,7 +86,7 @@ export class Drops {
         this.splash(d);
       } else if (hitWall) {
         d.live = false;
-        if (d.wall) splat(this.liquid, d.p, d.r, d.which);
+        if (d.wall) splat(this.liquid, d.p, d.r, d.which, this.hearts);
       }
     }
     this.draw();
@@ -93,7 +94,9 @@ export class Drops {
 
   private splash(d: Drop) {
     const big = d.r > 0.12;
-    this.liquid.onFloor(d.p.x, d.p.z, d.r * (big ? 3.2 : 2.4), big ? 1.1 : 0.5, d.which, big ? -0.55 : -0.12);
+    const heart = this.hearts && d.r > 0.2;
+    if (heart) this.liquid.onFloor(d.p.x, d.p.z, -d.r * 9, 1.2, d.which, 0);
+    this.liquid.onFloor(d.p.x, d.p.z, d.r * (big ? 3.2 : 2.4), heart ? 0 : big ? 1.1 : 0.5, d.which, big ? -0.55 : -0.12);
     if (!big) return;
     const n = 7 + Math.round(d.r * 12);
     for (let i = 0; i < n; i++) {
@@ -130,13 +133,13 @@ export class Drops {
   }
 }
 
-/** A main blot with smaller ones thrown around it. */
-export function splat(liquid: Liquid, p: Vector3, r: number, which: number) {
+/** A main blot, or a heart, with smaller ones thrown around it. */
+export function splat(liquid: Liquid, p: Vector3, r: number, which: number, heart: boolean) {
   const u = stripU(p);
-  liquid.onWall(u, p.y, r * 3, 1.5, which);
+  liquid.onWall(u, p.y, heart ? -r * 10 : r * 3, 1.5, which);
   for (let i = 0; i < 7; i++) {
     const a = Math.random() * Math.PI * 2;
-    const far = r * (3 + Math.random() * 4.5);
+    const far = r * ((heart ? 6 : 3) + Math.random() * 4.5);
     liquid.onWall(u + Math.cos(a) * far, p.y + Math.sin(a) * far, r * (0.5 + Math.random() * 0.9), 1.2, which);
   }
 }

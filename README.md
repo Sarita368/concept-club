@@ -23,10 +23,17 @@ npm run build       # type-check and build to dist/
 | `src/liquid.ts` | The liquid simulation for the floor and walls |
 | `src/drops.ts` | Liquid in the air: falling, thrown, splashing |
 | `src/shaders.ts` | How each surface is drawn |
+| `src/event.ts` | The event being counted down to, and what follows it |
+| `src/digits.ts` | The countdown numerals and labels |
 | `src/gels.ts` | The light colours; add a line to add a look |
 | `src/sound.ts` | The synthesised club loop and the beat clock |
 
 Add `#inside` to the address to go straight to the room.
+
+## Changing the event
+
+Edit `opening` and `special` in `src/event.ts`. Times are London times. When the special ends,
+the page counts down to the next Saturday night by itself.
 
 ## Accessibility
 
