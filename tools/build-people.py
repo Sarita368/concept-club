@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 
 DATA = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent.parent / 'src' / 'people.bin'
-TRIS = int(sys.argv[2]) if len(sys.argv) > 2 else 2700
+TRIS = int(sys.argv[2]) if len(sys.argv) > 2 else 4400
 
 BONES = ['hips', 'spine', 'chest', 'neck', 'head',
          'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR',
@@ -253,7 +253,7 @@ def person(sex, muscle, weight, tall, face, look):
         sk = groups['helper-skirt']
         cut = J['shinL'][1] + look['skirt']
         sk = sk[v[sk][:, :, 1].max(1) > cut]
-        sv = v + normals(v, sk) * 0.012
+        sv = v + normals(v, sk) * (0.007 + 0.006 * np.clip((waist - v[:, 1]) / 0.1, 0, 1))[:, None]
         sv[:, 1] = np.maximum(sv[:, 1], cut)  # a straight hem
         flare = 1 + look.get('flare', 0.22) * np.clip((waist - v[:, 1]) / 0.45, 0, 1)
         sv[:, 0] *= flare; sv[:, 2] = (sv[:, 2] - joints[0][2]) * flare + joints[0][2]

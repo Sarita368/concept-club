@@ -7,7 +7,6 @@ import {
   CylinderGeometry,
   Group,
   DoubleSide,
-  InstancedMesh,
   LinearSRGBColorSpace,
   Matrix4,
   Mesh,
@@ -27,6 +26,7 @@ import {
 import type { BufferGeometry, IUniform } from 'three';
 import * as sh from './shaders';
 import { loadCrowd } from './crowd';
+import type { Crowd } from './crowd';
 import { digitAtlas, labelTexture } from './digits';
 import { Drops, splat, stripU } from './drops';
 import { Liquid, ROOM, STRIP } from './liquid';
@@ -80,7 +80,8 @@ export class ClubScene {
   private fills = [1, 1, 1, 1, 1, 1, 1, 1];
   private swap = 0; // 0 = the club's name on the wall, 1 = the countdown
   private hearts = false;
-  private crowds: InstancedMesh[] = [];
+  private crowd?: Crowd;
+  private keep = 1;
   private floor!: Mesh;
   private liquid: Liquid;
   private drops!: Drops;
@@ -468,11 +469,18 @@ export class ClubScene {
     this.counter.position.set(0, y, -17);
   }
 
+  private arrangeCrowd() {
+    // Half the width of the view at the back row, plus an arm's length.
+    const half = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.aspect * 15.2 + 1.2;
+    this.crowd?.arrange(half, this.keep);
+  }
+
   private async addCrowd() {
     const { uA, uB, uPulse, uBeat, uDance } = this.u;
     const uPools = { value: this.pools };
-    this.crowds = await loadCrowd((extra) => this.material(sh.crowd, { uA, uB, uPulse, uBeat, uDance, uPools, ...extra }));
-    this.scene.add(...this.crowds);
+    this.crowd = await loadCrowd((extra) => this.material(sh.crowd, { uA, uB, uPulse, uBeat, uDance, uPools, ...extra }));
+    this.scene.add(...this.crowd.meshes);
+    this.arrangeCrowd();
     this.poke();
   }
 
@@ -499,6 +507,7 @@ export class ClubScene {
     this.sign.position.set(0, stacked ? Math.max(4.9, 2.3 + scale * 2.7) : 4.1, -17);
 
     const shrink = Math.min(0.5 * this.dpr, 900 / Math.max(w, h));
+    this.arrangeCrowd();
     this.mirrorTarget.setSize(Math.round(w * shrink), Math.round(h * shrink));
     this.poke();
   }
@@ -648,7 +657,7 @@ export class ClubScene {
       // Each lamp follows slightly later than its neighbour.
       l.aim.lerp(l.want, 1 - Math.exp(-dt * (9 - (i % 6) * 0.9)));
       const hit = this.place(l, 0.075);
-      const power = on * (0.5 + 0.2 * this.u.uPulse.value + 0.5 * this.flash) * lerp(1, 0.55, this.gather);
+      const power = on * (0.42 + 0.18 * this.u.uPulse.value + 0.5 * this.flash) * lerp(1, 0.55, this.gather);
       this.power(l, power, camPos);
       this.pools[i].set(hit.x, hit.z, hit.y < 0.05 ? power : 0, 0);
     });
@@ -659,7 +668,7 @@ export class ClubScene {
       l.want.set(c * 3.1 + s * 2.2 + this.pointer.x * 4 * this.steer, 9.5, -9 + s);
       l.aim.lerp(l.want, 1 - Math.exp(-dt * 5));
       this.place(l, 0.05);
-      this.power(l, on * (0.32 + 0.16 * this.u.uPulse.value + 0.4 * this.flash), camPos);
+      this.power(l, on * (0.26 + 0.12 * this.u.uPulse.value + 0.4 * this.flash), camPos);
     });
   }
 
@@ -712,7 +721,8 @@ export class ClubScene {
       this.dpr = Math.max(0.85, this.dpr * 0.75);
       this.resize();
     } else {
-      this.crowds.forEach((c) => (c.count = Math.max(5, Math.floor(c.count * 0.7))));
+      this.keep = Math.max(0.4, this.keep * 0.75);
+      this.arrangeCrowd();
     }
   }
 }

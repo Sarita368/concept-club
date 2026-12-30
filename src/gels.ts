@@ -9,7 +9,7 @@ export interface Gel {
 }
 
 export const gels: Gel[] = [
-  { name: 'Valentine', a: '#ff8fbd', b: '#c21fd0' },
+  { name: 'Valentine', a: '#ff8fbd', b: '#b3189a' },
   { name: 'Rose and cobalt', a: '#ff7ab0', b: '#3f63ff' },
   { name: 'Amber and teal', a: '#ffbf7d', b: '#14cfc0' },
   { name: 'Ice and violet', a: '#cfeeff', b: '#8a3dff' },

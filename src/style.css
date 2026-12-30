@@ -4,7 +4,7 @@
   --ice: #e6f5ff;
   --mist: #b9bbe0;
   --gel-a: #ff8fbd;
-  --gel-b: #c21fd0;
+  --gel-b: #b3189a;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
   color-scheme: dark;
 }
@@ -58,6 +58,24 @@ a {
 
 [data-stage='inside'] #stage {
   cursor: crosshair;
+}
+
+/* Darkens the corners, so the eye goes to the dance floor */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 45%, rgb(3 1 14 / 0.6));
+  pointer-events: none;
+}
+
+.bar,
+.panel,
+.event,
+#enter,
+#fade {
+  z-index: 1;
 }
 
 /* Covers the jump when motion is off or the intro is skipped */

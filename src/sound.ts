@@ -1,28 +1,32 @@
 /**
- * A synthesised Afrobeats and R&B groove, so there are no audio files to load or license.
- * The drums play a 3-3-2 rhythm rather than a kick on every beat.
+ * A synthesised slow R&B groove, so there are no audio files to load or license:
+ * electric piano, a deep bass, and a snare with finger snaps on beats two and four.
  * It also owns the beat clock: the lights follow beat() whether or not sound is on.
  */
-const BPM = 104;
+const BPM = 92;
 const SPB = 60 / BPM;
 
 /** MIDI note number to frequency. */
 const hz = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
-// Dmaj9, C#m7, F#m9, E6: warm and unresolved, so it can go round all night.
+// Two per bar: Dbmaj9, C7 with a sharp fifth, Fm9, then Ebm9 to Ab13. Smooth, late-night R&B.
 const CHORDS = [
-  { root: 38, fifth: 7, notes: [54, 57, 61, 64] },
-  { root: 37, fifth: 7, notes: [52, 56, 59, 64] },
-  { root: 42, fifth: -5, notes: [52, 57, 61, 68] },
-  { root: 40, fifth: 7, notes: [52, 56, 61, 66] },
+  { root: 37, notes: [53, 56, 60, 63] },
+  { root: 37, notes: [53, 58, 60, 63] },
+  { root: 36, notes: [52, 58, 60, 63] },
+  { root: 36, notes: [52, 56, 58, 63] },
+  { root: 41, notes: [51, 56, 60, 67] },
+  { root: 41, notes: [51, 58, 60, 65] },
+  { root: 39, notes: [54, 58, 61, 65] },
+  { root: 32, notes: [54, 58, 60, 65] },
 ];
 
-// One line per bar: sixteenth-note position, then the note.
+// One line per bar: sixteenth-note position, then the note. Short answers between the chords.
 const MELODY: Record<number, number>[] = [
-  { 2: 73, 5: 76, 8: 73, 11: 71, 14: 69 },
-  { 0: 71, 3: 68, 6: 71, 12: 73 },
-  { 2: 69, 5: 73, 8: 76, 10: 78, 13: 76 },
-  { 0: 73, 3: 71, 6: 68, 11: 66, 14: 68 },
+  { 6: 75, 7: 77, 10: 80, 13: 77 },
+  { 3: 75, 6: 72, 10: 68 },
+  { 6: 72, 8: 75, 11: 79, 14: 77 },
+  { 2: 75, 5: 73, 8: 72, 11: 70, 14: 68 },
 ];
 
 export class Sound {
@@ -119,32 +123,40 @@ export class Sound {
   private step(n: number, time: number) {
     const s = n % 16;
     const bar = Math.floor(n / 16);
-    const part = Math.floor(bar / 4) % 4; // four bars each: groove, melody, full, breakdown
-    const chord = CHORDS[bar % 4];
-    // Off-beat sixteenths sit a little late, which gives the shuffle.
-    const t = time + (s % 2 ? SPB * 0.035 : 0);
-    const drums = part !== 3 || bar % 4 === 3;
+    const part = Math.floor(bar / 4) % 4; // four bars each: chords and beat, melody, full, stripped back
+    const chord = CHORDS[(bar % 4) * 2 + (s < 8 ? 0 : 1)];
+    // Off-beat sixteenths sit late, which gives the laid-back swing.
+    const t = time + (s % 2 ? SPB * 0.045 : 0);
+    const drums = part !== 3 || bar % 4 > 1;
 
-    if (s === 0 || s === 8) this.kick(t, 0.95);
-    if (s === 10 && bar % 2) this.kick(t, 0.5);
-    if (drums) {
-      if (s === 3 || s === 11) this.rim(t);
-      if (s === 6 || s === 14) this.snare(t, part === 2 ? 0.8 : 0.62);
-      if (bar % 4 === 3 && s === 15) this.snare(t, 0.35);
+    if (s === 0 || (s === 10 && drums)) this.kick(t, s ? 0.8 : 0.95);
+    if (s === 7 && bar % 2 && drums) this.kick(t, 0.5);
+    if (s === 4 || s === 12) {
+      this.snap(t);
+      // The snare lands just behind the beat.
+      if (drums) this.snare(t + 0.008, 0.6);
     }
-    this.shaker(t, [0.13, 0.06, 0.19, 0.08][s % 4]);
-    const conga = { 2: 196, 5: 262, 7: 262, 10: 196, 13: 294, 15: 262 }[s];
-    if (conga && (part > 0 || bar % 2)) this.conga(t, conga, s === 13 ? 0.2 : 0.13);
+    if (drums) {
+      if (s % 2 === 0) this.hat(t, s % 4 === 2 ? 0.17 : 0.11);
+      if (s === 9 || s === 15) this.hat(t, 0.06);
+      // A quick triplet roll now and then.
+      if (s === 14 && bar % 2) for (const k of [1, 2]) this.hat(t + (k * SPB) / 6, 0.09);
+    }
 
-    const bass = { 0: [0, 4.5], 6: [0, 1.6], 10: [chord.fifth, 2.6], 14: [12, 1.5] }[s];
-    if (bass) this.bass(t, hz(chord.root + bass[0]), (bass[1] * SPB) / 4);
+    const root = hz(chord.root > 38 ? chord.root - 12 : chord.root);
+    if (s === 0) this.bass(t, root, SPB * 1.6);
+    if (s === 7) this.bass(t, root, SPB * 0.4);
+    if (s === 10 || (s === 8 && bar % 4 === 3)) this.bass(t, root, SPB * 1.1);
 
-    const stab = { 0: [0.11, 1.9], 6: [0.075, 0.5], 11: [0.085, 0.9] }[s];
-    if (stab) chord.notes.forEach((m, i) => this.keys(t + i * 0.009, hz(m), stab[0], stab[1], (i - 1.5) * 0.32));
+    if (s === 0 || s === 8) {
+      if (s === 0 || bar % 4 === 3) this.pad(t, chord.notes, SPB * (bar % 4 === 3 ? 2 : 4));
+      chord.notes.forEach((m, i) => this.keys(t + i * 0.016, hz(m), s ? 0.075 : 0.1, 2.1, (i - 1.5) * 0.32));
+    }
+    if (s === 14) chord.notes.slice(1).forEach((m, i) => this.keys(t + i * 0.01, hz(m), 0.045, 0.6, (i - 1) * 0.4));
 
     if (part > 0) {
       const note = MELODY[bar % 4][s];
-      if (note) this.pluck(t, hz(note), part === 3 ? 0.17 : 0.22);
+      if (note) this.pluck(t, hz(note), part === 2 ? 0.17 : 0.13);
     }
   }
 
@@ -190,22 +202,28 @@ export class Sound {
     this.tone(t, 185, 0.1).connect(this.env(t, peak * 0.4, 0.08, this.duck));
   }
 
-  private rim(t: number) {
-    this.tone(t, 1720, 0.05, 'triangle').connect(this.env(t, 0.3, 0.035, this.duck));
-    this.tone(t, 820, 0.04).connect(this.env(t, 0.12, 0.03, this.duck));
-  }
-
-  private shaker(t: number, peak: number) {
-    this.hiss(t, 0.09, 'highpass', 6200).connect(this.env(t, peak, 0.05, this.duck, 0.014));
-  }
-
-  private conga(t: number, freq: number, peak: number) {
-    const o = this.tone(t, freq * 1.25, 0.24);
-    o.frequency.setValueAtTime(freq * 1.25, t);
-    o.frequency.exponentialRampToValueAtTime(freq, t + 0.03);
-    const g = this.env(t, peak, 0.17, this.duck);
-    o.connect(g);
+  private snap(t: number) {
+    const g = this.env(t, 0.5, 0.05, this.duck);
+    this.hiss(t, 0.07, 'bandpass', 2700, 5).connect(g);
     g.connect(this.room);
+  }
+
+  private hat(t: number, peak: number) {
+    this.hiss(t, 0.06, 'highpass', 8000).connect(this.env(t, peak, 0.035, this.duck));
+  }
+
+  /** Slow, soft strings under the chords. */
+  private pad(t: number, notes: number[], len: number) {
+    const f = new BiquadFilterNode(this.ctx!, { type: 'lowpass', frequency: 750, Q: 0.4 });
+    const g = new GainNode(this.ctx!, { gain: 0 });
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.45);
+    g.gain.setValueAtTime(0.05, t + len - 0.2);
+    g.gain.linearRampToValueAtTime(0, t + len + 0.5);
+    f.connect(g);
+    g.connect(this.duck);
+    g.connect(this.room);
+    for (const m of notes) for (const wide of [0.997, 1.003]) this.tone(t, hz(m) * wide, len + 0.6, 'sawtooth').connect(f);
   }
 
   private bass(t: number, freq: number, len: number) {

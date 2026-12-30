@@ -254,7 +254,7 @@ export const room = {
     float rib=smoothstep(.1,.45,abs(fract(u*.8)-.5));
     float h=vWorld.y/10.;
     float wash=exp(-h*2.6)*(back>.5?.9:.5)+.06*exp(-(1.-h)*4.);
-    vec3 col=vec3(.018,.011,.065)+uB*wash*(.09+.22*rib)*(.55+.25*uPulse);
+    vec3 col=vec3(.012,.008,.04)+uB*wash*(.05+.15*rib)*(.55+.25*uPulse);
     col+=uA*.035*rib*smoothstep(-24.,-8.,vWorld.z)*side;
     if(vWorld.y>9.95) col=vec3(.018,.01,.07);
     else {
@@ -280,8 +280,8 @@ export const room = {
         float fres=.07+.93*pow(1.-max(dot(w,v),0.),4.);
         float lit=max(dot(w,normalize(vec3(.25,.8,.0)+N*.55)),0.);
         float body=smoothstep(.3,.62,t);
-        vec3 p=c*(.3+.88*lit+.06*uPulse)*(.5+.5*body);
-        p+=club(reflect(-v,w))*(fres*1.1+.12);
+        vec3 p=c*(.16+.62*lit+.06*uPulse)*(.45+.55*body);
+        p+=club(reflect(-v,w))*(fres*.9+.1);
         vec3 half1=normalize(v+normalize(vec3(-.35,.8,0.)+N*.6)), half2=normalize(v+normalize(vec3(.6,.35,0.)+N*.6));
         p+=vec3(1.)*(pow(max(dot(w,half1),0.),160.)*1.1+pow(max(dot(w,half2),0.),90.)*.35);
         col=mix(col,p,m);
@@ -364,7 +364,7 @@ export const crowd = {
   #define P 12
   attribute vec4 aNormal, aBone, aWeight, aTop; attribute vec2 aWho; attribute vec3 aSkin, aHair, aBottom;
   uniform highp sampler2D uBones; uniform float uBeat, uDance; uniform vec4 uPools[P];
-  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin;
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth;
   mat4 rows(int b, int row){
     vec4 x=texelFetch(uBones,ivec2(b*3,row),0), y=texelFetch(uBones,ivec2(b*3+1,row),0), z=texelFetch(uBones,ivec2(b*3+2,row),0);
     return transpose(mat4(x,y,z,vec4(0.,0.,0.,1.)));
@@ -385,7 +385,7 @@ export const crowd = {
     vY=w.y; vRest=position*2.5;
     float kind=aNormal.w*127.;
     vColour=kind<.5?aHair:kind<1.5?aSkin:kind<2.5?aTop.rgb:kind<3.5?aBottom:kind<4.5?vec3(.13,.12,.16):vec3(.95);
-    vShine=kind>1.5&&kind<2.5?aTop.a:0.; vSkin=kind>.5&&kind<1.5?1.:0.;
+    vShine=kind>1.5&&kind<2.5?aTop.a:0.; vSkin=kind>.5&&kind<1.5?1.:0.; vCloth=kind<.5?-1.:kind>1.5&&kind<3.5?1.:0.;
     /* How much of the overhead rig is falling on this person. */
     vec3 at=instanceMatrix[3].xyz; vLit=0.;
     for(int i=0;i<P;i++){ vec2 d=at.xz-uPools[i].xy; vLit+=uPools[i].z*exp(-dot(d,d)*.55); }
@@ -393,30 +393,40 @@ export const crowd = {
   }`,
   frag: /* glsl */ `
   uniform vec3 uA, uB; uniform float uPulse, uBeat;
-  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin;
-  ${hash}
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth;
+  ${hash}${noise3}
   void main(){
     vec3 n=normalize(vN), v=normalize(vV);
-    vec3 c=vColour*vColour*.35+vColour*.65;
+    /* Folds in the fabric and strands in the hair, added as small bumps in the surface. */
+    float bump=vCloth>.5
+      ? noise(vRest*vec3(13.,7.,13.)+vec3(0.,vRest.x*9.,0.))*.011+noise(vRest*vec3(34.,15.,34.))*.004
+      : vCloth<-.5 ? noise(vRest*vec3(120.,11.,120.))*.007 : 0.;
+    vec3 px=dFdx(vV), py=dFdy(vV);
+    vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1);
+    n=normalize(abs(det)*n+sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2));
+    vec3 c=vColour*vColour*.45+vColour*.55;
     float lit=min(vLit,1.5);
-    /* Mostly white light with a tint, so skin and clothes keep their own colours. */
-    vec3 key=mix(uA,vec3(1.,.96,.92),.62), fill=mix(uB,vec3(.8,.82,1.),.45);
-    float above=max(dot(n,normalize(vec3(.1,.85,.35))),0.);
+    vec3 key=mix(uA,vec3(1.,.95,.9),.5), fill=mix(uB,vec3(.7,.74,1.),.4);
+    float above=max(dot(n,normalize(vec3(.1,.9,.1))),0.);
     float front=max(dot(n,normalize(vec3(-.35,.35,.9))),0.);
-    float stage=max(dot(n,normalize(vec3(0.,.25,-1.))),0.);
-    float rim=pow(1.-max(dot(n,v),0.),2.6);
-    vec3 col=c*fill*(.34+.06*uPulse+.62*front);
-    col+=c*key*(.3+1.15*lit)*(above*.7+.35*front+.14);
-    col+=c*uB*stage*.6;
+    float stage=max(dot(n,normalize(vec3(0.,.3,-1.))),0.);
+    float ndv=max(dot(n,v),0.);
+    /* Dark until a spotlight finds you. */
+    vec3 col=c*fill*(.075+.09*front);
+    col+=c*key*lit*(above*.85+.3*front+.05);
+    /* Warmth where light passes through the edge of skin. */
+    col+=vSkin*c*vec3(.5,.14,.08)*lit*pow(1.-ndv,1.5)*.5;
     vec3 h=normalize(v+normalize(vec3(-.2,.9,.5)));
-    float spec=pow(max(dot(n,h),0.),18.);
-    col+=key*spec*(vSkin*.16+.05+vShine*.35)*(.4+lit);
+    float spec=pow(max(dot(n,h),0.),vCloth<-.5?9.:22.);
+    col+=key*spec*(vSkin*.22+.04+(vCloth<-.5?.07:0.)+vShine*.3)*(.12+lit);
     /* Sequins catch the light a few at a time. */
-    vec3 cell=floor(vRest*vec3(85.,85.,40.));
-    float glint=fract(hash(cell.xy+cell.z*7.)+uBeat*.13);
-    col+=(c+.35)*key*smoothstep(.93,1.,glint)*vShine*(.35+.9*lit);
-    col+=mix(uB,uA,clamp(.35+n.y*.6,0.,1.))*rim*(.2+.2*lit)*(.35+.65*smoothstep(-.6,.5,n.y-n.z*.5));
-    col*=.45+.55*smoothstep(0.,.8,vY);
+    vec3 cell=floor(vRest*vec3(110.,110.,55.));
+    float glint=fract(hash(cell.xy+cell.z*7.)+uBeat*.11);
+    col+=(c+.4)*key*smoothstep(.95,1.,glint)*vShine*(.12+.8*lit);
+    /* The glow from the stage outlines everyone against the dark. */
+    vec3 edge=mix(uB,uA,clamp(.45+n.y*.6,0.,1.));
+    col+=edge*(pow(1.-ndv,2.8)*(.3+.22*lit+.07*uPulse)+stage*.1)*(.3+.7*smoothstep(-.6,.5,n.y-n.z*.5));
+    col*=.3+.7*smoothstep(0.,1.1,vY);
     gl_FragColor=vec4(col,1.);
   }`,
 };

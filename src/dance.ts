@@ -184,8 +184,8 @@ class Skeleton {
     this.bend(clav, B.Chest, [0, 0, sign * 0.5 * max(0, new Vector3(...arm.upper).normalize().y)]);
     this.point(clav + 1, clav, clav + 2, world(arm.upper));
     this.point(clav + 2, clav + 1, clav + 3, world(arm.fore));
-    this.hang(clav + 3, clav + 2);
-    this.rot[clav + 3].copy(this.rot[clav + 2]);
+    // Loose wrists: hands fall back a little when raised and droop when lowered.
+    this.bend(clav + 3, clav + 2, [arm.fore[1] > 0.5 ? -0.25 : 0.3, 0, sign * -0.12]);
   }
 
   /** Feet stay where they are put; the knees bend to reach. */
@@ -240,7 +240,14 @@ export function danceTexture(people: { joints: Vector3[]; heels: boolean }[]): D
     const body = new Skeleton(rest, heels ? 0.5 : 0);
     for (const dance of dances) {
       for (let f = 0; f < FRAMES; f++) {
-        body.set(dance((f / FRAMES) * BEATS));
+        const t = (f / FRAMES) * BEATS;
+        const pose = dance(t);
+        // Nobody moves like a machine: the head looks around and the weight wanders.
+        const drift = (PI * t) / 4;
+        pose.head = [pose.head[0] * 0.8 + 0.05 * sin(drift * 2 + 1), pose.head[1] + 0.22 * sin(drift + 0.6), pose.head[2] + 0.05 * sin(drift)];
+        pose.back = [pose.back[0] + 0.03 * sin(drift * 2), pose.back[1] + 0.09 * sin(drift + 2), pose.back[2] + 0.03 * sin(drift + 1)];
+        pose.hips = [pose.hips[0] + 0.02 * sin(drift + 1), pose.hips[1], pose.hips[2] + 0.025 * sin(drift)];
+        body.set(pose);
         for (let b = 0; b < BONES; b++) {
           const q = body.rot[b];
           x.set(1, 0, 0).applyQuaternion(q);
