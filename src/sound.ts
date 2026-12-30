@@ -1,7 +1,12 @@
+import { findRhythm } from './tempo';
+
+/** The music, from the public folder. Any MP3 works: its beat is found when it loads. */
+const TRACK = '/club.mp3';
+
 /**
- * A synthesised slow R&B groove, so there are no audio files to load or license:
- * electric piano, a deep bass, and a snare with finger snaps on beats two and four.
- * It also owns the beat clock: the lights follow beat() whether or not sound is on.
+ * Plays the track, muffled while the door is shut. If the file is missing, a simple
+ * built-in R&B groove plays instead. This also owns the beat clock: the lights and
+ * dancers follow beat() whether or not sound is on.
  */
 const BPM = 92;
 const SPB = 60 / BPM;
@@ -38,12 +43,19 @@ export class Sound {
   private noise!: AudioBuffer;
   private room!: AudioNode;
   private echo!: AudioNode;
+  private track?: { start: number; bpm: number; from: number };
+  private loading?: Promise<void>;
   private timer = 0;
   private nextStep = 0;
   private origin = performance.now() / 1000;
   private open = 0;
 
   beat(): number {
+    if (this.track && this.ctx) {
+      // What is being heard now, allowing for the delay on wireless headphones.
+      const heard = this.ctx.currentTime - (this.ctx.outputLatency || 0) - this.track.start;
+      return this.track.from + (heard * this.track.bpm) / 60;
+    }
     return (performance.now() / 1000 - this.origin) / SPB;
   }
 
@@ -60,13 +72,38 @@ export class Sound {
     this.on = !this.on;
     if (this.on) {
       await ctx.resume();
-      this.nextStep = Math.ceil(this.beat() * 4) + 1;
-      this.timer = window.setInterval(() => this.schedule(), 40);
+      await (this.loading ??= this.loadTrack());
+      if (this.on && !this.track) this.startGroove();
     } else {
       clearInterval(this.timer);
     }
     this.master.gain.setTargetAtTime(this.on ? 0.85 : 0, ctx.currentTime, 0.12);
     return this.on;
+  }
+
+  /** Fetched the first time sound is turned on, so nobody downloads music they don't hear. */
+  private async loadTrack() {
+    const ctx = this.ctx!;
+    try {
+      const res = await fetch(TRACK);
+      const audio = await ctx.decodeAudioData(await res.arrayBuffer());
+      const { bpm, first, loopEnd } = findRhythm(audio);
+      const source = new AudioBufferSourceNode(ctx, { buffer: audio, loop: true, loopStart: first, loopEnd });
+      source.connect(new GainNode(ctx, { gain: 0.8 })).connect(this.wall);
+      // Join the dancing at the start of an eight-beat phrase.
+      const from = Math.ceil(this.beat() / 8) * 8;
+      const start = ctx.currentTime + 0.05;
+      source.start(start, first);
+      this.track = { start, bpm, from };
+    } catch (err) {
+      console.warn(`${TRACK} could not be played, using the built-in groove.`, err);
+    }
+  }
+
+  private startGroove() {
+    clearInterval(this.timer);
+    this.nextStep = Math.ceil(this.beat() * 4) + 1;
+    this.timer = window.setInterval(() => this.schedule(), 40);
   }
 
   /** Pause with the tab, without changing the visitor's choice. */
@@ -75,7 +112,7 @@ export class Sound {
     if (h) void this.ctx.suspend();
     else {
       void this.ctx.resume();
-      this.nextStep = Math.ceil(this.beat() * 4) + 1;
+      if (!this.track) this.nextStep = Math.ceil(this.beat() * 4) + 1;
     }
   }
 
