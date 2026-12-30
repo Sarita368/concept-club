@@ -196,14 +196,19 @@ float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(
 void main(){
   vec2 c=texture2D(uTex,vUv).rg;
   float u=vUv.x*70., y=vUv.y*10.;
-  float run=pow(n1(u*2.6),2.5);
-  float bend=(n1(y*.8+floor(u*1.3))-.5)*.35;
-  vec2 above=texture2D(uTex,vUv+vec2(uTexel.x*bend,uTexel.y)).rg;
+  /* Each strip of wall has one drip in it, with its own place, width and speed.
+     Slower at its edges than its middle, so every drip ends in a round bead. */
+  float strip=u*1.25, id=floor(strip);
+  float middle=.5+(h1(id)-.5)*.4, half_=.17+.13*h1(id+9.7);
+  float across=abs(fract(strip)-middle)/half_;
+  float drip=pow(max(0.,1.-pow(across,5.)),.6)*(.2+.8*h1(id*3.1+2.));
+  float bend=(n1(y*.9+id*5.)-.5)*.012;
+  vec2 above=texture2D(uTex,vUv+vec2(bend/70.,.0055)).rg;
   float amount=above.x+above.y;
-  float speed=(.04+.95*run)*smoothstep(.25,.9,amount);
-  vec2 next=max(c*.9978-.0002,mix(c,above*.996,speed));
+  float speed=(.02+.6*drip)*smoothstep(.2,.42,amount);
+  vec2 next=max(c*.9979-.0002,mix(c,above*.9985,speed));
   vec2 side=texture2D(uTex,vUv+vec2(uTexel.x,0.)).rg+texture2D(uTex,vUv-vec2(uTexel.x,0.)).rg;
-  next=mix(next,side*.5,.012);
+  next=mix(next,side*.5,.02);
   next=mix(c,max(next,0.),uFlow);
   for(int i=0;i<MAX;i++){
     if(uAt[i].z==0.) continue;
@@ -225,30 +230,62 @@ export const room = {
   uniform vec3 uA, uB; uniform float uPulse; uniform sampler2D uWalls;
   varying vec3 vWorld;
   ${hash}${strip}${paint}
+  /* Smooth (bicubic) reading of the simulation, so edges are curves rather than steps. */
+  vec2 smoothRead(vec2 uv, vec2 size){
+    vec2 p=uv*size-.5, f=fract(p); p-=f;
+    vec2 f2=f*f, f3=f2*f;
+    vec2 w0=(1.-3.*f+3.*f2-f3)/6., w1=(4.-6.*f2+3.*f3)/6., w3=f3/6., w2=1.-w0-w1-w3;
+    vec2 g0=w0+w1, g1=w2+w3;
+    vec2 a=(p-.5+w1/g0)/size, b=(p+1.5+w3/g1)/size;
+    return (texture2D(uWalls,a).rg*g0.x+texture2D(uWalls,vec2(b.x,a.y)).rg*g1.x)*g0.y
+          +(texture2D(uWalls,vec2(a.x,b.y)).rg*g0.x+texture2D(uWalls,b).rg*g1.x)*g1.y;
+  }
+  /* A simple picture of the club for the liquid to reflect: the light ring, side lights, floor glow. */
+  vec3 club(vec3 r){
+    vec3 c=mix(vec3(.03,.02,.08),uB*.35,smoothstep(.2,-.7,r.y));
+    c+=mix(uA,vec3(1.),.6)*smoothstep(.09,.03,abs(r.y-.62))*1.3;
+    c+=mix(uA,vec3(1.),.35)*smoothstep(.12,.06,abs(abs(r.x)-.55))*smoothstep(-.3,.1,r.y)*smoothstep(.55,.3,r.y)*.55;
+    return c;
+  }
   void main(){
     float side=step(10.9,abs(vWorld.x));
     float back=step(vWorld.z,-23.9);
     float u=side>.5?vWorld.z:vWorld.x;
     float rib=smoothstep(.1,.45,abs(fract(u*.8)-.5));
     float h=vWorld.y/10.;
-    float wash=exp(-h*2.6)*(back>.5?1.1:.55)+.1*exp(-(1.-h)*4.);
-    vec3 col=vec3(.022,.013,.085)+uB*wash*(.12+.3*rib)*(.55+.25*uPulse);
-    col+=uA*.05*rib*smoothstep(-24.,-8.,vWorld.z)*side;
+    float wash=exp(-h*2.6)*(back>.5?.9:.5)+.06*exp(-(1.-h)*4.);
+    vec3 col=vec3(.018,.011,.065)+uB*wash*(.09+.22*rib)*(.55+.25*uPulse);
+    col+=uA*.035*rib*smoothstep(-24.,-8.,vWorld.z)*side;
     if(vWorld.y>9.95) col=vec3(.018,.01,.07);
     else {
-      vec2 st=stripUv(vWorld), e=vec2(1./1024.,1./160.);
-      vec2 d=texture2D(uWalls,st).rg;
-      float m=paintMask(d);
-      vec2 dx=texture2D(uWalls,st+vec2(e.x,0.)).rg-texture2D(uWalls,st-vec2(e.x,0.)).rg;
-      vec2 dy=texture2D(uWalls,st+vec2(0.,e.y)).rg-texture2D(uWalls,st-vec2(0.,e.y)).rg;
-      vec2 g=vec2(dx.x+dx.y,dy.x+dy.y);
-      vec3 n=normalize(vec3(-g*2.2,1.));
-      vec3 c=paintColour(d);
-      float lit=.5+.5*dot(n,normalize(vec3(.25,.8,.55)));
-      float shine=pow(max(dot(n,normalize(vec3(-.3,.75,.6))),0.),26.);
-      vec3 p=c*(.2+.62*lit*lit+.1*uPulse)+vec3(1.)*shine*.75;
-      float glow=smoothstep(0.,.24,d.x+d.y)*(1.-m);
-      col=mix(col+c*glow*.22,p,m);
+      vec2 st=stripUv(vWorld), size=vec2(textureSize(uWalls,0)), e=vec2(1.2)/size;
+      vec2 d=smoothRead(st,size); float t=d.x+d.y;
+      float aa=max(fwidth(t),.004);
+      float m=smoothstep(.3-aa,.3+aa,t);
+      /* A soft contact shadow just below and beside the liquid lifts it off the wall. */
+      vec2 sh=texture2D(uWalls,st+vec2(.0012,.011)).rg;
+      col*=1.-.6*smoothstep(.2,.5,sh.x+sh.y);
+      if(m>0.){
+        vec2 dx=smoothRead(st+vec2(e.x,0.),size), dy=smoothRead(st+vec2(0.,e.y),size);
+        vec2 metres=vec2(e.x*70.,e.y*10.);
+        vec2 g=(vec2(dx.x+dx.y,dy.x+dy.y)-t)/metres;
+        g*=.13*(1.-.6*smoothstep(.5,1.4,t));
+        vec3 n=normalize(vec3(-g,1.));
+        vec3 N=back>.5?vec3(0.,0.,1.):vec3(-sign(vWorld.x),0.,0.);
+        /* Along the strip: left wall runs away from us, the right wall towards us. */
+        vec3 T=back>.5?vec3(1.,0.,0.):vec3(0.,0.,sign(vWorld.x));
+        vec3 w=normalize(T*n.x+vec3(0.,1.,0.)*n.y+N*n.z);
+        vec3 v=normalize(cameraPosition-vWorld);
+        vec3 c=paintColour(d); c=max(mix(vec3(dot(c,vec3(.3,.59,.11))),c,1.5),0.);
+        float fres=.07+.93*pow(1.-max(dot(w,v),0.),4.);
+        float lit=max(dot(w,normalize(vec3(.25,.8,.0)+N*.55)),0.);
+        float body=smoothstep(.3,.62,t);
+        vec3 p=c*(.3+.88*lit+.06*uPulse)*(.5+.5*body);
+        p+=club(reflect(-v,w))*(fres*1.1+.12);
+        vec3 half1=normalize(v+normalize(vec3(-.35,.8,0.)+N*.6)), half2=normalize(v+normalize(vec3(.6,.35,0.)+N*.6));
+        p+=vec3(1.)*(pow(max(dot(w,half1),0.),160.)*1.1+pow(max(dot(w,half2),0.),90.)*.35);
+        col=mix(col,p,m);
+      }
     }
     gl_FragColor=vec4(col+dither(),1.);
   }`,
@@ -325,9 +362,9 @@ export const drop = {
 export const crowd = {
   vert: /* glsl */ `
   #define P 12
-  attribute vec4 aNormal, aBone, aWeight, aWho;
+  attribute vec4 aNormal, aBone, aWeight, aTop; attribute vec2 aWho; attribute vec3 aSkin, aHair, aBottom;
   uniform highp sampler2D uBones; uniform float uBeat, uDance; uniform vec4 uPools[P];
-  varying vec3 vN, vV; varying float vY, vKind, vLit; varying vec2 vTint;
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin;
   mat4 rows(int b, int row){
     vec4 x=texelFetch(uBones,ivec2(b*3,row),0), y=texelFetch(uBones,ivec2(b*3+1,row),0), z=texelFetch(uBones,ivec2(b*3+2,row),0);
     return transpose(mat4(x,y,z,vec4(0.,0.,0.,1.)));
@@ -345,29 +382,41 @@ export const crowd = {
     vec4 w=modelMatrix*instanceMatrix*p;
     vec4 mv=viewMatrix*w;
     vN=mat3(instanceMatrix)*(mat3(pose)*aNormal.xyz); vV=cameraPosition-w.xyz;
-    vY=w.y; vKind=aNormal.w*127.; vTint=aWho.zw;
+    vY=w.y; vRest=position*2.5;
+    float kind=aNormal.w*127.;
+    vColour=kind<.5?aHair:kind<1.5?aSkin:kind<2.5?aTop.rgb:kind<3.5?aBottom:kind<4.5?vec3(.13,.12,.16):vec3(.95);
+    vShine=kind>1.5&&kind<2.5?aTop.a:0.; vSkin=kind>.5&&kind<1.5?1.:0.;
     /* How much of the overhead rig is falling on this person. */
     vec3 at=instanceMatrix[3].xyz; vLit=0.;
     for(int i=0;i<P;i++){ vec2 d=at.xz-uPools[i].xy; vLit+=uPools[i].z*exp(-dot(d,d)*.55); }
     gl_Position=projectionMatrix*mv;
   }`,
   frag: /* glsl */ `
-  uniform vec3 uA, uB; uniform float uPulse;
-  varying vec3 vN, vV; varying float vY, vKind, vLit; varying vec2 vTint;
+  uniform vec3 uA, uB; uniform float uPulse, uBeat;
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin;
+  ${hash}
   void main(){
     vec3 n=normalize(vN), v=normalize(vV);
-    vec3 skin=mix(vec3(.3,.17,.12),vec3(.85,.62,.5),vTint.x);
-    vec3 cloth=mix(vec3(.12),mix(vec3(.75),vec3(.5,.25,.6),step(.7,vTint.y)),step(.45,vTint.y)*(.35+.65*fract(vTint.y*7.)));
-    vec3 c=vKind<.5?vec3(.07,.05,.05):vKind<1.5?skin:vKind<2.5?cloth:vKind<3.5?vec3(.1,.1,.14):vec3(.2);
-    float lit=min(vLit,1.6);
-    float above=max(dot(n,normalize(vec3(0.,.9,-.25))),0.);
+    vec3 c=vColour*vColour*.35+vColour*.65;
+    float lit=min(vLit,1.5);
+    /* Mostly white light with a tint, so skin and clothes keep their own colours. */
+    vec3 key=mix(uA,vec3(1.,.96,.92),.62), fill=mix(uB,vec3(.8,.82,1.),.45);
+    float above=max(dot(n,normalize(vec3(.1,.85,.35))),0.);
+    float front=max(dot(n,normalize(vec3(-.35,.35,.9))),0.);
     float stage=max(dot(n,normalize(vec3(0.,.25,-1.))),0.);
-    float rim=pow(1.-max(dot(n,v),0.),2.4);
-    vec3 col=c*(vec3(.02,.016,.045)+uB*(.1+.05*uPulse)*(.6+.4*n.y));
-    col+=c*uA*(.2+1.05*lit)*(above*.8+.2);
-    col+=(c*.5+.12)*uB*stage*(.5+.3*uPulse);
-    col+=mix(uB,uA,clamp(.3+n.y*.6+lit*.3,0.,1.))*rim*(.24+.38*lit+.08*uPulse)*(.35+.65*smoothstep(-.6,.5,n.y-n.z*.5));
-    col*=.35+.65*smoothstep(0.,1.,vY);
+    float rim=pow(1.-max(dot(n,v),0.),2.6);
+    vec3 col=c*fill*(.34+.06*uPulse+.62*front);
+    col+=c*key*(.3+1.15*lit)*(above*.7+.35*front+.14);
+    col+=c*uB*stage*.6;
+    vec3 h=normalize(v+normalize(vec3(-.2,.9,.5)));
+    float spec=pow(max(dot(n,h),0.),18.);
+    col+=key*spec*(vSkin*.16+.05+vShine*.35)*(.4+lit);
+    /* Sequins catch the light a few at a time. */
+    vec3 cell=floor(vRest*vec3(85.,85.,40.));
+    float glint=fract(hash(cell.xy+cell.z*7.)+uBeat*.13);
+    col+=(c+.35)*key*smoothstep(.93,1.,glint)*vShine*(.35+.9*lit);
+    col+=mix(uB,uA,clamp(.35+n.y*.6,0.,1.))*rim*(.2+.2*lit)*(.35+.65*smoothstep(-.6,.5,n.y-n.z*.5));
+    col*=.45+.55*smoothstep(0.,.8,vY);
     gl_FragColor=vec4(col,1.);
   }`,
 };

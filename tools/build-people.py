@@ -1,5 +1,5 @@
 """
-Builds src/people.bin: seven low-detail dancers for the crowd.
+Builds src/people.bin: twelve low-detail dancers for the crowd.
 
 Source: the MakeHuman base mesh, body shapes and skeleton, which are CC0 (public domain).
   git clone --depth 1 https://github.com/makehumancommunity/makehuman.git
@@ -16,7 +16,7 @@ from scipy.spatial import cKDTree
 
 DATA = Path(sys.argv[1])
 OUT = Path(__file__).resolve().parent.parent / 'src' / 'people.bin'
-TRIS = int(sys.argv[2]) if len(sys.argv) > 2 else 3000
+TRIS = int(sys.argv[2]) if len(sys.argv) > 2 else 2700
 
 BONES = ['hips', 'spine', 'chest', 'neck', 'head',
          'clavL', 'armL', 'foreL', 'handL', 'clavR', 'armR', 'foreR', 'handR',
@@ -32,7 +32,7 @@ for s in 'LR':
     JOINT |= {'clav' + s: f'clavicle.{s}', 'arm' + s: f'upperarm01.{s}', 'fore' + s: f'lowerarm01.{s}',
               'hand' + s: f'wrist.{s}', 'thigh' + s: f'upperleg01.{s}', 'shin' + s: f'lowerleg01.{s}',
               'foot' + s: f'foot.{s}'}
-HAIR, SKIN, TOP, BOTTOM, SHOES = range(5)
+HAIR, SKIN, TOP, BOTTOM, SHOES, ACCENT = range(6)
 
 # ---- Source mesh, grouped
 verts, groups, group = [], {}, None
@@ -112,7 +112,10 @@ def person(sex, muscle, weight, tall, face, look):
         on = np.isin(name, ['arm' + s]); along[on] = np.clip(((v[on] - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)
         on = np.isin(name, ['fore' + s, 'hand' + s]); along[on] = 1 + np.clip(((v[on] - b) @ (c - b)) / ((c - b) @ (c - b)), 0, 1.2)
     top = (~leg) & (~arm | (along < sleeve))
-    if look.get('straps'): top &= ~(arm | np.isin(name, ['clavL', 'clavR', 'neck'])) & (v[:, 1] < J['chest'][1] + 0.17)
+    if look.get('straps'):
+        behind = np.clip((J['chest'][2] + 0.03 - v[:, 2]) / 0.08, 0, 1)
+        neckline = J['chest'][1] + 0.18 - behind * look.get('back', 0)
+        top &= ~(arm | np.isin(name, ['neck'])) & (v[:, 1] < neckline - 0.01)
     ease = np.where(leg, look['trouser'], np.where(top, look['shirt'], 0.002))
     if sleeve and not look.get('straps'): ease = np.where(arm & top, look['shirt'] * (1 + 0.6 * along), ease)
     if look['trouser'] > 0.012:  # looser towards the ankle
@@ -138,9 +141,10 @@ def person(sex, muscle, weight, tall, face, look):
     upper[:, 1] = np.where(~arm, np.maximum(upper[:, 1], edge), upper[:, 1])
     if look.get('straps'):
         is_top |= shirt[suit].any(1) & (~arm[suit]).all(1)
-        upper[:, 1] = np.where(~arm, np.minimum(upper[:, 1], J['chest'][1] + 0.18), upper[:, 1])
+        upper[:, 1] = np.where(~arm, np.minimum(upper[:, 1], neckline), upper[:, 1])
     parts.append((upper, suit[is_top], WEIGHT, np.full(len(v), TOP)))
     under = np.where(leg | (~arm & (v[:, 1] <= waist + 0.12)), SKIN if look.get('bare') else BOTTOM, SKIN)
+    under = np.where(leg & (v[:, 1] < 0.075), SHOES, under)
     # Trousers carry on up under the shirt, slightly slimmer, so no gap shows when it moves.
     tucked = (~arm[suit]).all(1) & (v[suit][:, :, 1].mean(1) < max(waist, edge) + 0.07)
     inner = cloth - sn * np.where(shirt & ~arm, 0.009, 0)[:, None]
@@ -155,10 +159,10 @@ def person(sex, muscle, weight, tall, face, look):
     head = J['head']; crown = v[np.unique(body)][:, 1].max()
     # Hair grows from the scalp: everything on the head above a sloping hairline.
     h = v - head
-    line = 0.115 - 0.75 * np.clip(-h[:, 2] + 0.03, -0.04, 0.17) if look['hair'] != 'short' else 0.115 - 0.52 * np.clip(-h[:, 2] + 0.03, -0.04, 0.17)
+    line = 0.115 - 0.75 * np.clip(-h[:, 2] + 0.03, -0.04, 0.17) if look['hair'] not in ('short', 'fade') else 0.115 - 0.52 * np.clip(-h[:, 2] + 0.03, -0.04, 0.17)
     ear = (np.abs(h[:, 0]) > 0.071) & (h[:, 2] > -0.03)
     scalp = (name == 'head') & (h[:, 1] > line) & ~(ear & (h[:, 1] < 0.09))
-    thick = {'short': 0.013, 'long': 0.022, 'pony': 0.013, 'bun': 0.015, 'curly': 0.05, 'cap': 0.014}[look['hair']]
+    thick = {'fade': 0.006, 'short': 0.016, 'long': 0.022, 'pony': 0.012, 'bun': 0.014, 'curly': 0.04, 'afro': 0.03, 'braids': 0.012, 'locs': 0.02}[look['hair']]
     wob = 1 + (0.22 if look['hair'] == 'curly' else 0.1) * np.sin(h[:, 0] * 95) * np.sin(h[:, 1] * 80 + h[:, 2] * 70)
     skin += n * np.where(scalp, thick * wob, 0)[:, None]
     parts.append((skin, ends, WEIGHT, np.where(scalp, HAIR, np.where(foot, SHOES, SKIN))))
@@ -192,6 +196,51 @@ def person(sex, muscle, weight, tall, face, look):
         w[:, BONES.index('head')] = 1 - 0.55 * np.clip(t * 1.5 - 0.5, 0, 1)
         w[:, BONES.index('chest')] = 1 - w[:, BONES.index('head')]
         parts.append((ev, ef, w, np.full(len(ev), HAIR)))
+    if look['hair'] == 'afro':
+        ev, ef, rows, cols = [], [], 11, 18
+        for r in range(rows):
+            for c in range(cols):
+                p, a = np.pi * r / (rows - 1), 2 * np.pi * c / cols
+                q = look['size'] * (1 + 0.035 * np.sin(5 * a + 3 * r) + 0.03 * np.sin(9 * a - 4 * r))
+                ev.append([head[0] + q * np.sin(p) * np.cos(a), head[1] + 0.15 + q * 0.95 * np.cos(p),
+                           head[2] - 0.028 + q * 0.92 * np.sin(p) * np.sin(a)])
+        for r in range(rows - 1):
+            for c in range(cols):
+                a, b = r * cols + c, r * cols + (c + 1) % cols
+                ef += [[a, b, a + cols], [b, b + cols, a + cols]]
+        extra(np.array(ev), np.array(ef), {'head': 1}, HAIR)
+    if look['hair'] in ('braids', 'locs'):
+        count, fat = (20, 0.0105) if look['hair'] == 'braids' else (17, 0.0135)
+        for k in range(count):
+            a = np.pi * (-0.06 + 1.12 * (k + 0.5) / count)
+            layer = k % 2
+            t = np.linspace(0, 1, 7)
+            reach = look['length'] * (1 - 0.1 * layer + 0.05 * np.sin(k * 2.3))
+            out = 0.088 + 0.012 * layer + 0.03 * np.sqrt(t)
+            pts = np.stack([head[0] + np.cos(a) * out * (1 - 0.1 * t), head[1] + 0.12 - reach * t,
+                            head[2] + 0.005 - np.sin(a) * (out + 0.03 * t) - 0.035 * t], 1)
+            ev, ef = tube(pts, np.full(7, fat) * (1 - 0.45 * t ** 4), 5)
+            w = np.zeros((len(ev), len(BONES)))
+            hold = np.repeat(1 - 0.6 * np.clip(t * 1.5 - 0.5, 0, 1), 5)
+            w[:, BONES.index('head')] = hold; w[:, BONES.index('chest')] = 1 - hold
+            parts.append((ev, ef, w, np.full(len(ev), HAIR)))
+    if look.get('collar'):
+        # A band around the neck: a shirt collar, or a halter.
+        neck = v[(name == 'neck')]
+        y0 = J['neck'][1] + look['collar']
+        ring = neck[np.abs(neck[:, 1] - y0) < 0.02]
+        cx, cz = ring[:, 0].mean(), (ring[:, 2].min() + ring[:, 2].max()) / 2
+        rx, rz = np.ptp(ring[:, 0]) / 2 + 0.012, np.ptp(ring[:, 2]) / 2 + 0.012
+        ev, ef = tube([(0, 0, 0), (0, look['stand'], 0)], [1.1, 1.0], 14)
+        ev = np.stack([cx + ev[:, 0] * rx, y0 + ev[:, 1] + 0.012 * -ev[:, 2], cz + ev[:, 2] * rz], 1)
+        extra(ev, np.concatenate([ef, ef[:, ::-1]]), {'neck': 0.6, 'chest': 0.4}, ACCENT if look.get('white') else TOP)
+    if look.get('heels'):
+        for s in 'LR':
+            f = v[name == 'foot' + s]; f = f[f[:, 1] < 0.05]
+            z = f[:, 2].min() + 0.025; x = f[f[:, 2] < z + 0.02][:, 0].mean()
+            t = np.linspace(0, 1, 3)
+            pts = np.stack([np.full(3, x), 0.02 - 0.085 * t, z + 0.031 * t], 1)
+            extra(*tube(pts, np.array([0.02, 0.009, 0.007]), 5), {'foot' + s: 1}, SHOES)
     if look['hair'] == 'pony':
         t = np.linspace(0, 1, 9)
         pts = np.stack([np.zeros(9) + head[0], head[1] + 0.13 - 0.3 * t ** 1.3, back - 0.012 - 0.075 * np.sin(t * 2.4)], 1)
@@ -206,7 +255,7 @@ def person(sex, muscle, weight, tall, face, look):
         sk = sk[v[sk][:, :, 1].max(1) > cut]
         sv = v + normals(v, sk) * 0.012
         sv[:, 1] = np.maximum(sv[:, 1], cut)  # a straight hem
-        flare = 1 + 0.22 * np.clip((waist - v[:, 1]) / 0.45, 0, 1)
+        flare = 1 + look.get('flare', 0.22) * np.clip((waist - v[:, 1]) / 0.45, 0, 1)
         sv[:, 0] *= flare; sv[:, 2] = (sv[:, 2] - joints[0][2]) * flare + joints[0][2]
         w = np.zeros((len(v), len(BONES)))
         drop = np.clip((waist - v[:, 1]) / 0.45, 0, 1) * 0.55
@@ -239,14 +288,22 @@ def person(sex, muscle, weight, tall, face, look):
     print(f'{sex} {look["hair"]}: {len(V)} vertices, {len(F)} triangles, {V[:,1].max():.2f} m')
     return V, N, F, order, w3, M, joints
 
+DRESS = dict(sleeve=0, straps=1, shirt=0.004, trouser=0.002, hem=0.1, bare=1, dress=1, heels=1)
 PEOPLE = [
-    ('female', 'average', 'min', 0.1, 'caucasian', dict(height=1.67, hair='long', length=0.42, sleeve=0, straps=1, shirt=0.004, trouser=0.002, hem=0.1, bare=1, skirt=0.1, dress=1)),
-    ('male', 'average', 'average', 0.15, 'african', dict(height=1.8, hair='short', sleeve=0.62, shirt=0.017, trouser=0.017, hem=0.17)),
-    ('female', 'average', 'average', -0.05, 'african', dict(height=1.7, hair='curly', sleeve=0.2, shirt=0.007, trouser=0.006, hem=0.02)),
-    ('male', 'max', 'average', 0.3, 'caucasian', dict(height=1.86, hair='short', sleeve=0.55, shirt=0.012, trouser=0.02, hem=0.15)),
-    ('female', 'average', 'average', 0.2, 'asian', dict(height=1.72, hair='pony', sleeve=0.15, shirt=0.005, trouser=0.014, hem=0.0)),
-    ('male', 'average', 'min', 0.0, 'asian', dict(height=1.74, hair='curly', sleeve=1.92, shirt=0.021, trouser=0.02, hem=0.16)),
-    ('female', 'average', 'max', -0.15, 'caucasian', dict(height=1.62, hair='bun', sleeve=0.45, shirt=0.006, trouser=0.002, hem=0.1, bare=1, skirt=0.02, dress=1)),
+    # Women
+    ('female', 'average', 'average', 0.1, 'african', DRESS | dict(height=1.7, hair='braids', length=0.62, skirt=0.16, flare=-0.02, back=0.05)),
+    ('female', 'average', 'average', 0.1, 'african', DRESS | dict(height=1.73, hair='afro', size=0.165, skirt=0.13, flare=0.3, back=0.2, collar=-0.005, stand=0.018)),
+    ('female', 'average', 'max', -0.1, 'african', DRESS | dict(height=1.65, hair='bun', skirt=0.1, flare=0.0, back=0.0)),
+    ('female', 'average', 'min', 0.1, 'caucasian', DRESS | dict(height=1.69, hair='long', length=0.44, skirt=0.17, flare=0.34, back=0.12)),
+    ('female', 'average', 'min', 0.1, 'asian', DRESS | dict(height=1.66, hair='pony', skirt=-0.16, flare=-0.04, back=0.24)),
+    ('female', 'average', 'average', 0.1, 'caucasian', dict(height=1.68, hair='long', length=0.56, sleeve=0, straps=1, back=0.04, shirt=0.005, trouser=0.024, hem=-0.02, heels=1)),
+    # Men
+    ('male', 'average', 'average', 0.1, 'african', dict(height=1.82, hair='fade', sleeve=1.35, shirt=0.011, trouser=0.013, hem=-0.005, collar=-0.01, stand=0.035)),
+    ('male', 'average', 'average', 0.1, 'african', dict(height=1.85, hair='locs', length=0.36, sleeve=1.93, shirt=0.022, trouser=0.013, hem=0.25, collar=0.0, stand=0.035, white=1)),
+    ('male', 'max', 'average', 0.1, 'african', dict(height=1.8, hair='afro', size=0.145, sleeve=0.7, shirt=0.009, trouser=0.014, hem=0.06, collar=-0.012, stand=0.026)),
+    ('male', 'average', 'average', 0.1, 'caucasian', dict(height=1.81, hair='short', sleeve=1.93, shirt=0.021, trouser=0.013, hem=0.25, collar=0.0, stand=0.035, white=1)),
+    ('male', 'average', 'min', 0.1, 'asian', dict(height=1.75, hair='curly', sleeve=1.93, shirt=0.012, trouser=0.015, hem=0.0, collar=-0.01, stand=0.035)),
+    ('male', 'average', 'average', 0.0, 'caucasian', dict(height=1.78, hair='curly', sleeve=0.75, shirt=0.017, trouser=0.014, hem=0.14, collar=-0.012, stand=0.026)),
 ]
 
 blob = struct.pack('<4sII', b'CLUB', len(PEOPLE), len(BONES))

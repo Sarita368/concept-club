@@ -109,7 +109,9 @@ export class Liquid {
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
     const shared = { uTime: this.time, uFlow: this.flow };
-    this.wall = new Surface(1024, 160, sh.wallSim, shared);
+    // Finer where the device can afford it: this is what makes the drips crisp.
+    const fine = !matchMedia('(pointer: coarse)').matches;
+    this.wall = new Surface(fine ? 2560 : 1536, fine ? 384 : 256, sh.wallSim, shared);
     this.pool = new Surface(264, 288, sh.floorSim, { ...shared, uWalls: this.walls });
     this.clear();
   }

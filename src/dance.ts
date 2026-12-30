@@ -75,7 +75,7 @@ const dances: ((t: number) => Pose)[] = [
     const s = side(t / 2);
     const pump: Arm = { upper: [0.34, 0.42 + 0.5 * d, 0.42 - 0.25 * d], fore: [-0.05, 0.95, 0.45 - 0.35 * d] };
     const rest: Arm = { upper: [0.42, -0.88, -0.05 + 0.1 * d], fore: [-0.2, -0.05 + 0.2 * d, 0.9] };
-    const swap = ease(3.6, 4.4, t) - ease(7.6, 8, t) - (1 - ease(0, 0.4, t)) * 0;
+    const swap = ease(3.6, 4.4, t) - ease(7.6, 8, t);
     return {
       hips: [0.05 * s, 0.02 - 0.075 * d, 0],
       hipTurn: [0.06, 0.1 * s, 0],
@@ -155,7 +155,10 @@ class Skeleton {
   readonly pos = Array.from({ length: BONES }, () => new Vector3());
   private q = new Quaternion();
 
-  constructor(readonly rest: Vector3[]) {}
+  constructor(
+    readonly rest: Vector3[],
+    private heels: number,
+  ) {}
 
   private hang(bone: B, parent: B) {
     this.pos[bone].copy(this.rest[bone]).sub(this.rest[parent]).applyQuaternion(this.rot[parent]).add(this.pos[parent]);
@@ -186,7 +189,8 @@ class Skeleton {
   }
 
   /** Feet stay where they are put; the knees bend to reach. */
-  private leg(thigh: B, sign: number, lift: number, heel: number) {
+  private leg(thigh: B, sign: number, lift: number, raised: number) {
+    const heel = this.heels + raised * (1 - this.heels * 0.6);
     const foot = thigh + 2;
     this.hang(thigh, B.Hips);
     const start = this.pos[thigh];
@@ -209,6 +213,7 @@ class Skeleton {
 
   set(p: Pose) {
     this.pos[B.Hips].copy(this.rest[B.Hips]).add(new Vector3(...p.hips));
+    this.pos[B.Hips].y += this.heels * 0.09;
     this.rot[B.Hips].setFromEuler(new Euler(...p.hipTurn, 'YXZ'));
     this.bend(B.Spine, B.Hips, p.back, 0.5);
     this.bend(B.Chest, B.Spine, p.back, 0.5);
@@ -222,7 +227,7 @@ class Skeleton {
 }
 
 /** One row per frame, three texels per bone: person, then dance, then frame. */
-export function danceTexture(people: Vector3[][]): DataTexture {
+export function danceTexture(people: { joints: Vector3[]; heels: boolean }[]): DataTexture {
   const w = BONES * 3;
   const h = people.length * DANCES * FRAMES;
   const data = new Uint16Array(w * h * 4);
@@ -231,8 +236,8 @@ export function danceTexture(people: Vector3[][]): DataTexture {
   const y = new Vector3();
   const z = new Vector3();
   const move = new Vector3();
-  for (const rest of people) {
-    const body = new Skeleton(rest);
+  for (const { joints: rest, heels } of people) {
+    const body = new Skeleton(rest, heels ? 0.5 : 0);
     for (const dance of dances) {
       for (let f = 0; f < FRAMES; f++) {
         body.set(dance((f / FRAMES) * BEATS));

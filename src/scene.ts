@@ -648,7 +648,7 @@ export class ClubScene {
       // Each lamp follows slightly later than its neighbour.
       l.aim.lerp(l.want, 1 - Math.exp(-dt * (9 - (i % 6) * 0.9)));
       const hit = this.place(l, 0.075);
-      const power = on * (0.62 + 0.28 * this.u.uPulse.value + 0.5 * this.flash) * lerp(1, 0.55, this.gather);
+      const power = on * (0.5 + 0.2 * this.u.uPulse.value + 0.5 * this.flash) * lerp(1, 0.55, this.gather);
       this.power(l, power, camPos);
       this.pools[i].set(hit.x, hit.z, hit.y < 0.05 ? power : 0, 0);
     });
@@ -659,7 +659,7 @@ export class ClubScene {
       l.want.set(c * 3.1 + s * 2.2 + this.pointer.x * 4 * this.steer, 9.5, -9 + s);
       l.aim.lerp(l.want, 1 - Math.exp(-dt * 5));
       this.place(l, 0.05);
-      this.power(l, on * (0.5 + 0.3 * this.u.uPulse.value + 0.4 * this.flash), camPos);
+      this.power(l, on * (0.32 + 0.16 * this.u.uPulse.value + 0.4 * this.flash), camPos);
     });
   }
 
