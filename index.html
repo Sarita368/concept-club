@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Liquid State, a night-club concept by Bescode</title>
+    <meta name="description" content="Liquid State is a concept project by Bescode: an interactive night-club website where glowing liquid runs down the walls and you throw, drop and pour it." />
+    <meta name="theme-color" content="#07041f" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body data-stage="door">
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="fade" aria-hidden="true"></div>
+
+    <header class="bar">
+      <div class="brand">
+        <svg class="wordmark" viewBox="-0.2 -1.25 20.3 2.5" aria-hidden="true">
+          <path d="M0 -1V1h1.2M1.75 -1V1M4.4 0a1 1 0 1 0 -2 0a1 1 0 1 0 2 0M3.8 .4L4.45 1.05M5.1 -1V.15a.85 .85 0 0 0 1.7 0V-1M7.45 -1V1M8.1 -1V1h.5a1 1 0 0 0 0 -2zM12.45 -1h-.7a.5 .5 0 0 0 0 1h.3a.5 .5 0 0 1 0 1h-.7M13 -1h1.5M13.75 -1V1M14.8 1L15.65 -1L16.5 1M15.05 .4h1.2M16.8 -1h1.5M17.55 -1V1M19.9 -1h-1.15V1h1.15M18.75 0h1" />
+        </svg>
+        <p>Concept project by <a href="https://bescode.co.uk">Bescode</a></p>
+      </div>
+      <button id="skip" class="btn" type="button">Skip intro</button>
+      <button id="back" class="btn" type="button">Leave</button>
+    </header>
+
+    <main>
+      <h1 id="title" class="sr" tabindex="-1">Liquid State night club</h1>
+      <button id="enter" type="button"><span>Open the door</span></button>
+      <noscript><p class="noscript">Liquid State needs JavaScript to open the door.</p></noscript>
+    </main>
+
+    <footer class="panel">
+      <p id="hint"></p>
+      <div class="controls">
+        <button id="spill" class="btn btn-main" type="button">Spill</button>
+        <button id="colour" class="btn" type="button" aria-label="Change colour">Colour</button>
+        <button id="sound" class="btn" type="button">Sound <span>off</span></button>
+        <button id="motion" class="btn" type="button">Motion <span>on</span></button>
+      </div>
+    </footer>
+    <p id="live" class="sr" aria-live="polite"></p>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

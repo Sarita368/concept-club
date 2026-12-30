@@ -1,0 +1,405 @@
+const hash = /* glsl */ `
+float hash(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float dither(){ return (hash(gl_FragCoord.xy)-.5)/160.; }
+`;
+
+const noise3 = /* glsl */ `
+float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float noise(vec3 x){
+  vec3 i=floor(x), f=fract(x); f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);
+}`;
+
+const basicVert = /* glsl */ `
+varying vec3 vPos; varying vec3 vWorld;
+void main(){
+  vPos=position;
+  vec4 w=modelMatrix*vec4(position,1.);
+  vWorld=w.xyz;
+  gl_Position=projectionMatrix*viewMatrix*w;
+}`;
+
+/**
+ * The iris door. Each blade owns the area beyond one side of a regular polygon,
+ * so growing the polygon opens the door and the blades always interlock.
+ */
+export const door = {
+  vert: basicVert,
+  frag: /* glsl */ `
+  #define N 11
+  uniform float uOpen, uR, uPulse; uniform vec3 uA, uB; uniform vec2 uTorch;
+  varying vec3 vPos;
+  ${hash}
+  void main(){
+    vec2 p=vPos.xy; float r=length(p);
+    vec3 col;
+    float torch=exp(-dot(p-uTorch,p-uTorch)*.22);
+    if(r<uR){
+      float swirl=.42*r*(1.-.45*uOpen)-uOpen*1.5;
+      float c=cos(swirl), s=sin(swirl);
+      vec2 q=mat2(c,-s,s,c)*p;
+      float ap=uOpen*uR*1.05;
+      float dist[N]; float inside=-1e3;
+      for(int i=0;i<N;i++){
+        float a=6.2831853*float(i)/float(N);
+        dist[i]=dot(q,vec2(cos(a),sin(a)))-ap;
+        inside=max(inside,dist[i]);
+      }
+      if(inside<0.) discard;
+      float sk=0., sn=0., id=0.;
+      for(int i=0;i<N;i++){
+        float nx=dist[i==N-1?0:i+1];
+        if(dist[i]>=0. && nx<0.){ sk=dist[i]; sn=-nx; id=float(i); }
+      }
+      float ang=6.2831853*id/float(N)-swirl;
+      vec2 n=vec2(cos(ang),sin(ang));
+      float facing=.5+.5*dot(n,normalize(uTorch-p+vec2(.001)));
+      float brushed=hash(vec2(floor(sk*90.),id))*.035;
+      vec3 metal=mix(vec3(.055,.04,.17),vec3(.2,.18,.42),facing*torch);
+      metal+=brushed*(.3+torch);
+      metal*=.55+.45*smoothstep(0.,.55,sn);
+      metal+=vec3(.35,.4,.65)*exp(-sn*70.)*(.12+torch*.5);
+      float leak=exp(-sk*30.)+.34*exp(-sk*4.5);
+      vec3 light=mix(uB,uA,smoothstep(.7,uR,r));
+      col=metal+light*leak*(.7+.35*uPulse)*(1.-.35*uOpen);
+      col*=1.-.5*smoothstep(uR-.35,uR,r);
+    } else {
+      float d=r-uR;
+      float panel=min(abs(fract(vPos.x/2.4)-.5),abs(fract(vPos.y/2.4+.5)-.5));
+      col=vec3(.03,.02,.1)+vec3(.05,.045,.12)*torch;
+      col*=.75+.25*smoothstep(0.,.012,panel);
+      if(d<.34){
+        float bolt=length(vec2(fract(atan(p.y,p.x)*33./6.2831853)-.5,(d-.17)*1.75)*vec2(.55,1.));
+        col=vec3(.09,.075,.22)*(.6+torch*1.6)*(.6+.4*smoothstep(.0,.05,min(d,.34-d)));
+        col*=.45+.55*smoothstep(.045,.075,bolt);
+      }
+      col+=uA*exp(-abs(d-.42)*26.)*(.42+.3*uPulse);
+      col+=uA*exp(-max(d-.4,0.)*1.5)*(.05+.05*uPulse);
+    }
+    gl_FragColor=vec4(col+dither(),1.);
+  }`,
+};
+
+export const beam = {
+  vert: /* glsl */ `
+  varying float vAlong; varying vec3 vN; varying vec3 vV; varying vec3 vWorld;
+  void main(){
+    vAlong=position.z;
+    vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz;
+    vec4 mv=viewMatrix*w; vV=-mv.xyz;
+    vN=normalMatrix*normal;
+    gl_Position=projectionMatrix*mv;
+  }`,
+  frag: /* glsl */ `
+  uniform vec3 uColor; uniform float uPower, uLen, uTime;
+  varying float vAlong; varying vec3 vN; varying vec3 vV; varying vec3 vWorld;
+  ${noise3}
+  void main(){
+    float body=pow(abs(dot(normalize(vN),normalize(vV))),2.2);
+    float fall=1./(1.+vAlong*uLen*.28)*smoothstep(1.,.7,vAlong);
+    float haze=.5+.8*noise(vWorld*.75+vec3(uTime*.25,-uTime*.08,uTime*.12));
+    float near=smoothstep(.4,2.5,length(vV));
+    vec3 c=mix(uColor,vec3(1.),.35*exp(-vAlong*uLen*.9));
+    gl_FragColor=vec4(c*body*fall*haze*near*uPower,1.);
+  }`,
+};
+
+export const flare = {
+  vert: /* glsl */ `
+  uniform float uSize; varying vec2 vUv2;
+  void main(){
+    vUv2=position.xy*2.;
+    vec4 mv=modelViewMatrix*vec4(0.,0.,0.,1.);
+    mv.xy+=position.xy*uSize;
+    gl_Position=projectionMatrix*mv;
+  }`,
+  frag: /* glsl */ `
+  uniform vec3 uColor; uniform float uPower; varying vec2 vUv2;
+  void main(){
+    float r=length(vUv2); if(r>1.) discard;
+    float g=pow(1.-r,3.)*.7+smoothstep(.12,.04,r);
+    gl_FragColor=vec4(mix(uColor,vec3(1.),smoothstep(.3,0.,r))*g*uPower,1.);
+  }`,
+};
+
+/* ---- Liquid simulation ---- */
+
+export const simVert = /* glsl */ `
+varying vec2 vUv;
+void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }`;
+
+const strip = /* glsl */ `
+/* The left, back and right walls unrolled into one 70 m strip. */
+vec2 stripUv(vec3 w){
+  float u=w.z<-23.95?24.+w.x+11.:(w.x<0.?-w.z:46.+w.z+24.);
+  return vec2(u/70.,w.y/10.);
+}`;
+
+/** Floor: r = height, g = previous height, b and a = amount of each colour. */
+export const floorSim = /* glsl */ `
+#define MAX 8
+uniform sampler2D uTex, uWalls; uniform vec2 uTexel; uniform float uFlow;
+uniform vec4 uAt[MAX]; uniform vec2 uDye[MAX];
+varying vec2 vUv;
+void main(){
+  vec4 c=texture2D(uTex,vUv);
+  vec4 l=texture2D(uTex,vUv-vec2(uTexel.x,0.)), r=texture2D(uTex,vUv+vec2(uTexel.x,0.));
+  vec4 d=texture2D(uTex,vUv-vec2(0.,uTexel.y)), u=texture2D(uTex,vUv+vec2(0.,uTexel.y));
+  float h=c.r+(c.r-c.g)*.986+(l.r+r.r+d.r+u.r-4.*c.r)*.24;
+  h*=.998;
+  vec2 slope=vec2(r.r-l.r,u.r-d.r);
+  vec2 dye=texture2D(uTex,vUv+slope*uTexel*9.).ba;
+  dye+=(l.ba+r.ba+d.ba+u.ba-4.*c.ba)*.02;
+  dye=max(dye*.9972-.0006,0.);
+  h*=uFlow; float was=c.r*uFlow; dye=mix(c.ba,dye,uFlow);
+  vec2 p=vec2((vUv.x-.5)*22.,-vUv.y*24.);
+  /* Whatever runs down the walls arrives here. */
+  float edge=min(11.-abs(p.x),p.y+24.);
+  if(uFlow>.5 && edge<.22){
+    float s=p.y+24.<11.-abs(p.x)?24.+p.x+11.:(p.x<0.?-p.y:46.+p.y+24.);
+    vec2 w=texture2D(uWalls,vec2(s/70.,.02)).rg;
+    dye=max(dye,min(w,vec2(1.))*.55);
+    h-=.012*step(.3,w.x+w.y);
+  }
+  for(int i=0;i<MAX;i++){
+    if(uAt[i].z<=0.) continue;
+    vec2 q=(p-uAt[i].xy)/uAt[i].z; float g=exp(-dot(q,q));
+    h+=uAt[i].w*g*uFlow;
+    dye+=uDye[i]*g;
+  }
+  gl_FragColor=vec4(clamp(h,-1.5,1.5),was,min(dye,vec2(1.6)));
+}`;
+
+/** Walls: r and g = amount of each colour. Some columns run faster, which makes the drips. */
+export const wallSim = /* glsl */ `
+#define MAX 8
+uniform sampler2D uTex; uniform vec2 uTexel; uniform float uFlow;
+uniform vec4 uAt[MAX]; uniform vec2 uDye[MAX];
+varying vec2 vUv;
+float h1(float n){ return fract(sin(n*127.1)*43758.5453); }
+float n1(float x){ float i=floor(x), f=fract(x); f=f*f*(3.-2.*f); return mix(h1(i),h1(i+1.),f); }
+void main(){
+  vec2 c=texture2D(uTex,vUv).rg;
+  float u=vUv.x*70., y=vUv.y*10.;
+  float run=pow(n1(u*2.6),2.5);
+  float bend=(n1(y*.8+floor(u*1.3))-.5)*.35;
+  vec2 above=texture2D(uTex,vUv+vec2(uTexel.x*bend,uTexel.y)).rg;
+  float amount=above.x+above.y;
+  float speed=(.04+.95*run)*smoothstep(.25,.9,amount);
+  vec2 next=max(c*.9978-.0002,mix(c,above*.996,speed));
+  vec2 side=texture2D(uTex,vUv+vec2(uTexel.x,0.)).rg+texture2D(uTex,vUv-vec2(uTexel.x,0.)).rg;
+  next=mix(next,side*.5,.012);
+  next=mix(c,max(next,0.),uFlow);
+  for(int i=0;i<MAX;i++){
+    if(uAt[i].z<=0.) continue;
+    vec2 q=(vec2(u,y)-uAt[i].xy)/uAt[i].z;
+    next+=uDye[i]*exp(-dot(q,q)*1.4);
+  }
+  gl_FragColor=vec4(min(next,vec2(1.6)),0.,1.);
+}`;
+
+/** Shared look for a layer of glowing liquid. */
+const paint = /* glsl */ `
+vec3 paintColour(vec2 d){ return mix(uA,uB,smoothstep(.25,.75,d.y/(d.x+d.y+1e-4))); }
+float paintMask(vec2 d){ return smoothstep(.24,.34,d.x+d.y); }
+`;
+
+export const room = {
+  vert: basicVert,
+  frag: /* glsl */ `
+  uniform vec3 uA, uB; uniform float uPulse; uniform sampler2D uWalls;
+  varying vec3 vWorld;
+  ${hash}${strip}${paint}
+  void main(){
+    float side=step(10.9,abs(vWorld.x));
+    float back=step(vWorld.z,-23.9);
+    float u=side>.5?vWorld.z:vWorld.x;
+    float rib=smoothstep(.1,.45,abs(fract(u*.8)-.5));
+    float h=vWorld.y/10.;
+    float wash=exp(-h*2.6)*(back>.5?1.1:.55)+.1*exp(-(1.-h)*4.);
+    vec3 col=vec3(.022,.013,.085)+uB*wash*(.12+.3*rib)*(.55+.25*uPulse);
+    col+=uA*.05*rib*smoothstep(-24.,-8.,vWorld.z)*side;
+    if(vWorld.y>9.95) col=vec3(.018,.01,.07);
+    else {
+      vec2 st=stripUv(vWorld), e=vec2(1./1024.,1./160.);
+      vec2 d=texture2D(uWalls,st).rg;
+      float m=paintMask(d);
+      vec2 dx=texture2D(uWalls,st+vec2(e.x,0.)).rg-texture2D(uWalls,st-vec2(e.x,0.)).rg;
+      vec2 dy=texture2D(uWalls,st+vec2(0.,e.y)).rg-texture2D(uWalls,st-vec2(0.,e.y)).rg;
+      vec2 g=vec2(dx.x+dx.y,dy.x+dy.y);
+      vec3 n=normalize(vec3(-g*2.2,1.));
+      vec3 c=paintColour(d);
+      float lit=.5+.5*dot(n,normalize(vec3(.25,.8,.55)));
+      float shine=pow(max(dot(n,normalize(vec3(-.3,.75,.6))),0.),26.);
+      vec3 p=c*(.2+.62*lit*lit+.1*uPulse)+vec3(1.)*shine*.75;
+      float glow=smoothstep(0.,.24,d.x+d.y)*(1.-m);
+      col=mix(col+c*glow*.22,p,m);
+    }
+    gl_FragColor=vec4(col+dither(),1.);
+  }`,
+};
+
+export const floorS = {
+  vert: /* glsl */ `
+  uniform mat4 uMirror; varying vec3 vWorld; varying vec4 vMirror;
+  void main(){
+    vec4 w=modelMatrix*vec4(position,1.); vWorld=w.xyz; vMirror=uMirror*w;
+    gl_Position=projectionMatrix*viewMatrix*w;
+  }`,
+  frag: /* glsl */ `
+  #define P 12
+  uniform vec4 uPools[P]; uniform vec3 uA, uB; uniform float uPulse;
+  uniform sampler2D uFloor, uReflect;
+  varying vec3 vWorld; varying vec4 vMirror;
+  ${hash}${paint}
+  void main(){
+    vec2 st=vec2(vWorld.x/22.+.5,-vWorld.z/24.), e=vec2(1./264.,1./288.);
+    vec4 s=texture2D(uFloor,st);
+    vec4 sx=texture2D(uFloor,st+vec2(e.x,0.))-texture2D(uFloor,st-vec2(e.x,0.));
+    vec4 sy=texture2D(uFloor,st+vec2(0.,e.y))-texture2D(uFloor,st-vec2(0.,e.y));
+    vec2 wave=vec2(sx.r,-sy.r);
+    vec2 thick=vec2(sx.b+sx.a,-(sy.b+sy.a));
+    float m=paintMask(s.ba);
+    vec3 n=normalize(vec3(-wave.x*3.2-thick.x*1.3*m,1.,-wave.y*3.2-thick.y*1.3*m));
+    vec3 v=normalize(cameraPosition-vWorld);
+    float dist=length(cameraPosition-vWorld);
+    float fres=.3+.7*pow(1.-max(dot(n,v),0.),3.);
+    vec2 uv=vMirror.xy/vMirror.w+n.xz*vec2(.16,.3)/(1.+dist*.05);
+    vec3 refl=texture2D(uReflect,clamp(uv,.002,.998)).rgb;
+
+    float l=0.;
+    for(int i=0;i<P;i++){
+      vec2 d=(vWorld.xz-uPools[i].xy)*vec2(1.,.8);
+      l+=uPools[i].z*exp(-dot(d,d)*1.1);
+    }
+    l=l/(1.+l*.5);
+    vec3 col=vec3(.012,.008,.05)+refl*fres*1.05+uA*l*.16;
+    float glint=pow(max(dot(reflect(-v,n),normalize(vec3(0.,.55,-1.))),0.),90.)*smoothstep(.004,.06,length(wave)+length(thick)*m);
+    col+=mix(uA,vec3(1.),.5)*glint*.5;
+
+    vec3 c=paintColour(s.ba);
+    vec3 p=c*(.26+.42*l+.1*uPulse+.35*clamp(n.z*.8+.25,0.,1.))+refl*(.25+.4*fres)+glint*.9;
+    float halo=smoothstep(0.,.24,s.b+s.a)*(1.-m);
+    col=mix(col+c*halo*.12,p,m);
+    gl_FragColor=vec4(col+dither(),1.);
+  }`,
+};
+
+/** Drops in the air. */
+export const drop = {
+  vert: /* glsl */ `
+  attribute float aMix; varying float vMix; varying vec3 vN; varying vec3 vV;
+  void main(){
+    vMix=aMix;
+    vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
+    vN=normalMatrix*mat3(instanceMatrix)*normal; vV=-mv.xyz;
+    gl_Position=projectionMatrix*mv;
+  }`,
+  frag: /* glsl */ `
+  uniform vec3 uA, uB; varying float vMix; varying vec3 vN; varying vec3 vV;
+  void main(){
+    vec3 n=normalize(vN), v=normalize(vV);
+    float rim=pow(1.-abs(dot(n,v)),2.);
+    float shine=pow(max(dot(n,normalize(vec3(-.4,.7,.6))),0.),30.);
+    vec3 c=mix(uA,uB,vMix);
+    gl_FragColor=vec4(c*(.45+.35*n.y+.5*rim)+shine,1.);
+  }`,
+};
+
+export const crowd = {
+  vert: /* glsl */ `
+  attribute float aPhase; uniform float uBeat, uDance;
+  varying vec3 vN; varying vec3 vV; varying float vY;
+  void main(){
+    vec3 p=position;
+    float b=(uBeat+aPhase*.18)*3.14159265;
+    float up=abs(sin(b))*uDance;
+    p.x+=sin(b*.5+aPhase*6.28)*.05*p.y*uDance;
+    p.y+=up*(.05+.05*aPhase)*smoothstep(.3,1.4,position.y);
+    p.y+=up*.1*smoothstep(1.7,2.1,position.y);
+    vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);
+    vN=normalMatrix*mat3(instanceMatrix)*normal; vV=-mv.xyz; vY=position.y;
+    gl_Position=projectionMatrix*mv;
+  }`,
+  frag: /* glsl */ `
+  uniform vec3 uA, uB; uniform float uPulse;
+  varying vec3 vN; varying vec3 vV; varying float vY;
+  void main(){
+    vec3 n=normalize(vN), v=normalize(vV);
+    float rim=pow(1.-abs(dot(n,v)),3.2)*smoothstep(-.1,.7,n.y)*smoothstep(2.,8.,length(vV));
+    vec3 col=vec3(.016,.009,.05);
+    col+=uB*rim*.5*(.6+.4*uPulse);
+    col+=uA*rim*max(n.y,0.)*.55;
+    col*=smoothstep(.5,1.5,vY);
+    gl_FragColor=vec4(col,1.);
+  }`,
+};
+
+/** The sign: letters are lines and arcs, drawn as a distance field so they stay crisp. */
+export const sign = {
+  vert: basicVert,
+  frag: /* glsl */ `
+  uniform vec3 uA; uniform float uLit, uPulse, uStack, uTime; varying vec3 vPos;
+  float seg(vec2 p, vec2 a, vec2 b){ vec2 pa=p-a, ba=b-a; return length(pa-ba*clamp(dot(pa,ba)/dot(ba,ba),0.,1.)); }
+  float I(vec2 p){ return seg(p,vec2(0,-1),vec2(0,1)); }
+  float L(vec2 p){ return min(I(p),seg(p,vec2(0,-1),vec2(1.2,-1))); }
+  float Q(vec2 p){ return min(abs(length(p)-1.),seg(p,vec2(.4,-.4),vec2(1.05,-1.05))); }
+  float U(vec2 p){ p.y+=.15; p.x=abs(p.x); return p.y<0.?abs(length(p)-.85):seg(p,vec2(.85,0),vec2(.85,1.15)); }
+  float D(vec2 p){
+    vec2 q=p-vec2(.5,0);
+    float bow=q.x>0.?abs(length(q)-1.):min(seg(p,vec2(0,1),vec2(.5,1)),seg(p,vec2(0,-1),vec2(.5,-1)));
+    return min(I(p),bow);
+  }
+  float S(vec2 p){
+    vec2 a=p-vec2(.5,.5), b=p-vec2(.8,-.5);
+    float top=a.x<0.?abs(length(a)-.5):min(seg(p,vec2(.5,1),vec2(1.2,1)),seg(p,vec2(.5,0),vec2(.8,0)));
+    float low=b.x>0.?abs(length(b)-.5):min(seg(p,vec2(.1,-1),vec2(.8,-1)),seg(p,vec2(.5,0),vec2(.8,0)));
+    return min(top,low);
+  }
+  float T(vec2 p){ return min(seg(p,vec2(-.75,1),vec2(.75,1)),I(p)); }
+  float A(vec2 p){ p.x=abs(p.x); return min(seg(p,vec2(0,1),vec2(.85,-1)),seg(p,vec2(0,-.4),vec2(.6,-.4))); }
+  float E(vec2 p){ return min(I(p),min(min(seg(p,vec2(0,1),vec2(1.15,1)),seg(p,vec2(0,0),vec2(1.,0))),seg(p,vec2(0,-1),vec2(1.15,-1)))); }
+  float liquid(vec2 p){
+    float d=min(L(p),I(p-vec2(1.75,0)));
+    d=min(d,Q(p-vec2(3.4,0))); d=min(d,U(p-vec2(5.95,0)));
+    d=min(d,I(p-vec2(7.45,0))); return min(d,D(p-vec2(8.1,0)));
+  }
+  float state(vec2 p){
+    float d=min(S(p),T(p-vec2(2.5,0)));
+    d=min(d,A(p-vec2(4.4,0))); d=min(d,T(p-vec2(6.3,0)));
+    return min(d,E(p-vec2(7.5,0)));
+  }
+  void main(){
+    vec2 p=vPos.xy;
+    vec2 e=smoothstep(vec2(0.),vec2(1.4),(uStack>.5?vec2(6.6,4.6):vec2(12.3,3.2))-abs(p));
+    if(e.x*e.y<=0.) discard;
+    /* The letters sway like a surface that has just settled. */
+    p.x+=.028*sin(p.y*1.5+p.x*.5+uTime*1.3);
+    p.y+=.04*sin(p.x*.9-uTime*1.1);
+    float d, y;
+    if(uStack>.5){
+      float top=liquid(p+vec2(4.8,-1.45)), low=state(p+vec2(4.32,1.45));
+      d=min(top,low); y=p.y>0.?p.y-1.45:p.y+1.45;
+    } else { d=min(liquid(p+vec2(9.95,0)),state(p-vec2(1.3,0))); y=p.y; }
+    /* They fill from the bottom. */
+    float level=mix(-1.35,1.5,uLit)+.12*sin(p.x*2.2+uTime*3.)*(1.-uLit)+8.*smoothstep(.93,1.,uLit);
+    float full=smoothstep(.06,-.06,y-level);
+    float core=smoothstep(.155,.115,d);
+    float glow=.32*exp(-max(d-.1,0.)*4.2)+.1*exp(-d*1.4);
+    vec3 glass=vec3(.09,.085,.2)*smoothstep(.155,.125,d)*(.35+.65*smoothstep(.06,.12,d));
+    vec3 col=glass*(1.-full)+full*(mix(uA,vec3(1.),.72)*core+uA*glow*(.75+.35*uPulse));
+    gl_FragColor=vec4(col*e.x*e.y,1.);
+  }`,
+};
+
+export const glowRing = {
+  vert: basicVert,
+  frag: /* glsl */ `
+  uniform vec3 uA; uniform float uPulse; varying vec3 vPos;
+  void main(){
+    float d=abs(length(vPos.xy)-6.);
+    float g=smoothstep(.07,.04,d)+.3*exp(-d*4.);
+    gl_FragColor=vec4(mix(uA,vec3(1.),smoothstep(.07,.0,d)*.6)*g*(.55+.3*uPulse),1.);
+  }`,
+};
