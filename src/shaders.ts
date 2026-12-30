@@ -321,31 +321,53 @@ export const drop = {
   }`,
 };
 
+/** The dancers. Joints come from the texture made in dance.ts, blended between frames. */
 export const crowd = {
   vert: /* glsl */ `
-  attribute float aPhase; uniform float uBeat, uDance;
-  varying vec3 vN; varying vec3 vV; varying float vY;
+  #define P 12
+  attribute vec4 aNormal, aBone, aWeight, aWho;
+  uniform highp sampler2D uBones; uniform float uBeat, uDance; uniform vec4 uPools[P];
+  varying vec3 vN, vV; varying float vY, vKind, vLit; varying vec2 vTint;
+  mat4 rows(int b, int row){
+    vec4 x=texelFetch(uBones,ivec2(b*3,row),0), y=texelFetch(uBones,ivec2(b*3+1,row),0), z=texelFetch(uBones,ivec2(b*3+2,row),0);
+    return transpose(mat4(x,y,z,vec4(0.,0.,0.,1.)));
+  }
   void main(){
-    vec3 p=position;
-    float b=(uBeat+aPhase*.18)*3.14159265;
-    float up=abs(sin(b))*uDance;
-    p.x+=sin(b*.5+aPhase*6.28)*.05*p.y*uDance;
-    p.y+=up*(.05+.05*aPhase)*smoothstep(.3,1.4,position.y);
-    p.y+=up*.1*smoothstep(1.7,2.1,position.y);
-    vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(p,1.);
-    vN=normalMatrix*mat3(instanceMatrix)*normal; vV=-mv.xyz; vY=position.y;
+    float f=fract((uBeat*uDance+aWho.y)/8.+1.)*64.;
+    int base=int(aWho.x+.5)*64, f0=int(f), f1=(f0+1)%64;
+    mat4 pose=mat4(0.);
+    for(int i=0;i<3;i++){
+      if(aWeight[i]<.02) continue;
+      int b=int(aBone[i]+.5);
+      pose+=(rows(b,base+f0)*(1.-fract(f))+rows(b,base+f1)*fract(f))*aWeight[i];
+    }
+    vec4 p=pose*vec4(position*2.5,1.); p/=p.w;
+    vec4 w=modelMatrix*instanceMatrix*p;
+    vec4 mv=viewMatrix*w;
+    vN=mat3(instanceMatrix)*(mat3(pose)*aNormal.xyz); vV=cameraPosition-w.xyz;
+    vY=w.y; vKind=aNormal.w*127.; vTint=aWho.zw;
+    /* How much of the overhead rig is falling on this person. */
+    vec3 at=instanceMatrix[3].xyz; vLit=0.;
+    for(int i=0;i<P;i++){ vec2 d=at.xz-uPools[i].xy; vLit+=uPools[i].z*exp(-dot(d,d)*.55); }
     gl_Position=projectionMatrix*mv;
   }`,
   frag: /* glsl */ `
   uniform vec3 uA, uB; uniform float uPulse;
-  varying vec3 vN; varying vec3 vV; varying float vY;
+  varying vec3 vN, vV; varying float vY, vKind, vLit; varying vec2 vTint;
   void main(){
     vec3 n=normalize(vN), v=normalize(vV);
-    float rim=pow(1.-abs(dot(n,v)),3.2)*smoothstep(-.1,.7,n.y)*smoothstep(2.,8.,length(vV));
-    vec3 col=vec3(.016,.009,.05);
-    col+=uB*rim*.5*(.6+.4*uPulse);
-    col+=uA*rim*max(n.y,0.)*.55;
-    col*=smoothstep(.5,1.5,vY);
+    vec3 skin=mix(vec3(.3,.17,.12),vec3(.85,.62,.5),vTint.x);
+    vec3 cloth=mix(vec3(.12),mix(vec3(.75),vec3(.5,.25,.6),step(.7,vTint.y)),step(.45,vTint.y)*(.35+.65*fract(vTint.y*7.)));
+    vec3 c=vKind<.5?vec3(.07,.05,.05):vKind<1.5?skin:vKind<2.5?cloth:vKind<3.5?vec3(.1,.1,.14):vec3(.2);
+    float lit=min(vLit,1.6);
+    float above=max(dot(n,normalize(vec3(0.,.9,-.25))),0.);
+    float stage=max(dot(n,normalize(vec3(0.,.25,-1.))),0.);
+    float rim=pow(1.-max(dot(n,v),0.),2.4);
+    vec3 col=c*(vec3(.02,.016,.045)+uB*(.1+.05*uPulse)*(.6+.4*n.y));
+    col+=c*uA*(.2+1.05*lit)*(above*.8+.2);
+    col+=(c*.5+.12)*uB*stage*(.5+.3*uPulse);
+    col+=mix(uB,uA,clamp(.3+n.y*.6+lit*.3,0.,1.))*rim*(.24+.38*lit+.08*uPulse)*(.35+.65*smoothstep(-.6,.5,n.y-n.z*.5));
+    col*=.35+.65*smoothstep(0.,1.,vY);
     gl_FragColor=vec4(col,1.);
   }`,
 };

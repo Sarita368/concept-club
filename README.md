@@ -25,6 +25,9 @@ npm run build       # type-check and build to dist/
 | `src/shaders.ts` | How each surface is drawn |
 | `src/event.ts` | The event being counted down to, and what follows it |
 | `src/digits.ts` | The countdown numerals and labels |
+| `src/crowd.ts` | Loads the dancers and places them in the room |
+| `src/dance.ts` | The dance moves |
+| `tools/build-people.py` | Rebuilds the dancers' bodies; not needed to run the site |
 | `src/gels.ts` | The light colours; add a line to add a look |
 | `src/sound.ts` | The synthesised club loop and the beat clock |
 
@@ -46,3 +49,8 @@ the page counts down to the next Saturday night by itself.
 ## Hosting
 
 `netlify.toml` holds the build settings, so Netlify needs no manual configuration.
+
+## Credits
+
+The dancers are built from the MakeHuman base mesh, whose assets are CC0 (public domain).
+Three.js is MIT licensed and the Anybody typeface is under the SIL Open Font License.

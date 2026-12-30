@@ -1,14 +1,12 @@
 import {
   BackSide,
   BoxGeometry,
-  CapsuleGeometry,
   Color,
   ColorManagement,
   CustomBlending,
   CylinderGeometry,
   Group,
   DoubleSide,
-  InstancedBufferAttribute,
   InstancedMesh,
   LinearSRGBColorSpace,
   Matrix4,
@@ -17,11 +15,9 @@ import {
   OneMinusDstColorFactor,
   PerspectiveCamera,
   PlaneGeometry,
-  Quaternion,
   Raycaster,
   Scene,
   ShaderMaterial,
-  SphereGeometry,
   Vector2,
   Vector3,
   Vector4,
@@ -29,8 +25,8 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { BufferGeometry, IUniform } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as sh from './shaders';
+import { loadCrowd } from './crowd';
 import { digitAtlas, labelTexture } from './digits';
 import { Drops, splat, stripU } from './drops';
 import { Liquid, ROOM, STRIP } from './liquid';
@@ -234,13 +230,13 @@ export class ClubScene {
     this.poke();
   }
 
-  /** The big one: liquid over the top of every wall, and a shower onto the floor. */
-  spill() {
+  /** The big one: liquid over the top of every wall, and usually a shower onto the floor. */
+  spill(shower = true) {
     this.which = 1 - this.which;
     for (let i = 0; i < 9; i++) {
       this.pourWall(((i + Math.random()) / 9) * STRIP, 1.1 + Math.random() * 1.3, (i + this.which) % 2);
     }
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < (shower ? 9 : 0); i++) {
       const x = (Math.random() - 0.5) * 11;
       const z = -4.5 - Math.random() * 8;
       if (this.calm) this.liquid.onFloor(x, z, 0.5 + Math.random() * 0.7, 1.1, i % 2, 0);
@@ -306,15 +302,11 @@ export class ClubScene {
     this.lastPour = hit;
   }
 
-  /** The room leaks in time with the music. */
+  /** The walls slowly run by themselves. Drops only fall when someone makes them. */
   private leak(beat: number) {
     const b = Math.floor(beat);
     if (b === this.lastBeat) return;
     this.lastBeat = b;
-    if (b % 2 === 0) {
-      const a = Math.random() * Math.PI;
-      this.drops.fall(Math.cos(a) * 5.4, RIG.y, RIG.z + 1 + Math.sin(a) * 6 * 0.9, 0.13 + Math.random() * 0.09, (b / 2) % 2);
-    }
     if (this.hearts && b % 10 === 5) {
       this.liquid.onWall(Math.random() * STRIP, 3.5 + Math.random() * 4.5, -1.1 - Math.random() * 0.9, 1.4, (b / 5) % 2 > 1 ? 1 : 0);
     }
@@ -346,7 +338,7 @@ export class ClubScene {
   }
 
   private build() {
-    const { uA, uB, uPulse, uTime, uBeat, uDance, uOpen, uLit, uStack, uTorch } = this.u;
+    const { uA, uB, uPulse, uTime, uOpen, uLit, uStack, uTorch } = this.u;
     const s = this.scene;
 
     this.door = new Mesh(
@@ -420,7 +412,8 @@ export class ClubScene {
       this.fan.push(l);
     }
 
-    this.buildCrowd({ uA, uB, uPulse, uBeat, uDance });
+    // The room works without them, so a failed download only means an empty dance floor.
+    this.addCrowd().catch((err) => console.warn('No crowd:', err));
   }
 
   private buildCounter() {
@@ -475,69 +468,12 @@ export class ClubScene {
     this.counter.position.set(0, y, -17);
   }
 
-  private buildCrowd(uniforms: Record<string, IUniform>) {
-    const limb = (a: Vector3, b: Vector3, r: number) => {
-      const g = new CapsuleGeometry(r, a.distanceTo(b), 3, 8);
-      const q = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize());
-      return g.applyMatrix4(new Matrix4().compose(a.clone().lerp(b, 0.5), q, new Vector3(1, 1, 1)));
-    };
-    const v = (x: number, y: number, z = 0) => new Vector3(x, y, z);
-    const body = () => [
-      new SphereGeometry(0.11, 14, 10).scale(0.95, 1.12, 1.05).translate(0, 1.625, 0),
-      new SphereGeometry(0.112, 12, 8).scale(1.02, 0.95, 1.05).translate(0, 1.655, 0.03),
-      limb(v(0, 1.38), v(0, 1.54), 0.068),
-      limb(v(-0.17, 1.36), v(0, 1.42), 0.09),
-      limb(v(0.17, 1.36), v(0, 1.42), 0.09),
-      new CapsuleGeometry(0.17, 0.42, 4, 12).scale(1.3, 1, 0.8).translate(0, 1.1, 0),
-      limb(v(-0.1, 0.1), v(-0.09, 0.8), 0.085),
-      limb(v(0.1, 0.1), v(0.09, 0.8), 0.085),
-    ];
-    const relaxed = [
-      ...body(),
-      limb(v(-0.24, 1.33), v(-0.3, 1.02), 0.05),
-      limb(v(-0.3, 1.02), v(-0.2, 0.82, -0.14), 0.042),
-      limb(v(0.24, 1.33), v(0.3, 1.02), 0.05),
-      limb(v(0.3, 1.02), v(0.2, 0.86, -0.16), 0.042),
-    ];
-    const armsUp = [
-      ...body(),
-      limb(v(-0.23, 1.38), v(-0.36, 1.66), 0.05),
-      limb(v(-0.36, 1.66), v(-0.27, 1.94), 0.036),
-      limb(v(-0.27, 1.99), v(-0.25, 2.06), 0.042),
-      limb(v(0.23, 1.38), v(0.34, 1.68), 0.05),
-      limb(v(0.34, 1.68), v(0.3, 1.98), 0.036),
-      limb(v(0.3, 2.03), v(0.29, 2.1), 0.042),
-    ];
-
-    // Seeded, so the crowd stands in the same place every visit.
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const spots: Matrix4[][] = [[], []];
-    for (let row = 0; row < 5; row++) {
-      const z = -13.2 - row * 0.8;
-      const n = 21 + row;
-      for (let i = 0; i < n; i++) {
-        const half = 9.4;
-        const x = lerp(-half, half, (i + 0.5) / n) + (rnd() - 0.5) * 0.55;
-        const size = 0.92 + rnd() * 0.16;
-        const m = new Matrix4().compose(
-          v(x, -0.4, z + (rnd() - 0.5) * 0.7),
-          new Quaternion().setFromAxisAngle(v(0, 1, 0), (rnd() - 0.5) * 1.1),
-          v(size, size, size),
-        );
-        spots[rnd() > 0.62 ? 1 : 0].push(m);
-      }
-    }
-    const mat = this.material(sh.crowd, uniforms);
-    [relaxed, armsUp].forEach((parts, k) => {
-      const geo = mergeGeometries(parts);
-      geo.setAttribute('aPhase', new InstancedBufferAttribute(new Float32Array(spots[k].map(rnd)), 1));
-      const mesh = new InstancedMesh(geo, mat, spots[k].length);
-      spots[k].forEach((m, i) => mesh.setMatrixAt(i, m));
-      mesh.frustumCulled = false;
-      this.crowds.push(mesh);
-      this.scene.add(mesh);
-    });
+  private async addCrowd() {
+    const { uA, uB, uPulse, uBeat, uDance } = this.u;
+    const uPools = { value: this.pools };
+    this.crowds = await loadCrowd((extra) => this.material(sh.crowd, { uA, uB, uPulse, uBeat, uDance, uPools, ...extra }));
+    this.scene.add(...this.crowds);
+    this.poke();
   }
 
   private resize() {
@@ -617,7 +553,7 @@ export class ClubScene {
 
     if (p > 0.55 && !this.spilled) {
       this.spilled = true;
-      this.spill();
+      this.spill(false);
     }
     if (p > 0.05) {
       this.pour(dt, now);
@@ -776,7 +712,7 @@ export class ClubScene {
       this.dpr = Math.max(0.85, this.dpr * 0.75);
       this.resize();
     } else {
-      this.crowds.forEach((c) => (c.count = Math.max(12, Math.floor(c.count * 0.7))));
+      this.crowds.forEach((c) => (c.count = Math.max(5, Math.floor(c.count * 0.7))));
     }
   }
 }
