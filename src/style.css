@@ -69,14 +69,39 @@ a {
   cursor: crosshair;
 }
 
-/* Darkens the corners, so the eye goes to the dance floor */
-body::before {
-  content: '';
+/* The countdown, drawn as shapes so it is sharp on any screen */
+#clock {
   position: fixed;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(ellipse 75% 70% at 50% 48%, transparent 45%, rgb(3 1 14 / 0.6));
+  top: 0;
+  left: 0;
+  overflow: visible;
+  visibility: hidden;
   pointer-events: none;
+  filter: drop-shadow(0 0 0.35rem color-mix(in srgb, var(--gel-a) 85%, transparent))
+    drop-shadow(0 0 1.4rem color-mix(in srgb, var(--gel-a) 55%, transparent));
+}
+
+#clock path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#clock .glass {
+  stroke: color-mix(in srgb, var(--gel-a) 24%, transparent);
+  stroke-width: 0.35;
+}
+
+#clock .lit {
+  stroke: #fff;
+  stroke-width: 0.35;
+}
+
+#clock text {
+  fill: color-mix(in srgb, var(--gel-a) 45%, #fff);
+  font-size: 0.56px;
+  font-weight: 600;
+  text-anchor: middle;
 }
 
 .bar,
@@ -666,7 +691,7 @@ legend {
 }
 
 /* Shown when WebGL is missing: a still version of the room */
-.no-gl :is(#stage, #hint, #motion, #spill) {
+.no-gl :is(#stage, #clock, #hint, #motion, #spill) {
   display: none;
 }
 

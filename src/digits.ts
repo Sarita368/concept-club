@@ -3,8 +3,8 @@ import { CanvasTexture, DataTexture, DataUtils, HalfFloatType, LinearFilter, Red
 type Point = [number, number];
 
 const arc = (x: number, y: number, r: number, from: number, to: number): Point[] =>
-  Array.from({ length: 25 }, (_, i) => {
-    const a = ((from + ((to - from) * i) / 24) * Math.PI) / 180;
+  Array.from({ length: 49 }, (_, i) => {
+    const a = ((from + ((to - from) * i) / 48) * Math.PI) / 180;
     return [x + Math.cos(a) * r, y + Math.sin(a) * r];
   });
 
@@ -23,6 +23,10 @@ const strokes: Point[][][] = [
   [arc(0.55, 0.55, 0.45, 0, 360), arc(0.55, -0.45, 0.55, 0, 360)],
   six.map((s) => s.map(([x, y]): Point => [1.1 - x, -y])),
 ];
+
+/** The same strokes as an SVG path, with y pointing down. */
+export const digitPath = (n: number): string =>
+  strokes[n].map((line) => 'M' + line.map(([x, y]) => `${x.toFixed(3)} ${(-y).toFixed(3)}`).join('L')).join('');
 
 function distance(x: number, y: number, lines: Point[][]): number {
   let best = 9;

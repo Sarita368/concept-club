@@ -25,6 +25,7 @@ npm run build       # type-check and build to dist/
 | `src/shaders.ts` | How each surface is drawn |
 | `src/event.ts` | The event being counted down to, and what follows it |
 | `src/booking.ts` | The demo booking panel: VIP list, tables and tickets |
+| `src/clock.ts` | The countdown as sharp vector shapes over the room |
 | `src/digits.ts` | The countdown numerals and labels |
 | `src/crowd.ts` | Loads the dancers and places them in the room |
 | `src/dance.ts` | The dance moves |

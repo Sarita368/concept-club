@@ -111,7 +111,7 @@ export class Liquid {
     const shared = { uTime: this.time, uFlow: this.flow };
     // Finer where the device can afford it: this is what makes the drips crisp.
     const fine = !matchMedia('(pointer: coarse)').matches;
-    this.wall = new Surface(fine ? 2560 : 1536, fine ? 384 : 256, sh.wallSim, shared);
+    this.wall = new Surface(fine ? 4096 : 2048, fine ? 576 : 320, sh.wallSim, shared);
     this.pool = new Surface(264, 288, sh.floorSim, { ...shared, uWalls: this.walls });
     this.clear();
   }

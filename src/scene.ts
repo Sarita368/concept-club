@@ -25,6 +25,7 @@ import {
 } from 'three';
 import type { BufferGeometry, IUniform } from 'three';
 import * as sh from './shaders';
+import { Clock } from './clock';
 import { loadCrowd } from './crowd';
 import type { Crowd } from './crowd';
 import { digitAtlas, labelTexture } from './digits';
@@ -74,6 +75,7 @@ export class ClubScene {
   private door!: Mesh;
   private sign!: Mesh;
   private counter = new Group();
+  private clock = new Clock();
   private digits!: Mesh;
   private labels: Mesh[] = [];
   private shown = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -126,6 +128,10 @@ export class ClubScene {
   private dpr: number;
   private slow = 0;
   private frames = 0;
+  private strikes = 0;
+  private judgeFrom = Infinity;
+  private savings: (() => void)[] = [];
+  private mirrorScale = 0.5;
 
   constructor(private opt: SceneOptions) {
     this.renderer = new WebGLRenderer({
@@ -135,7 +141,18 @@ export class ClubScene {
     });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;
     this.renderer.setClearColor('#07041f');
-    this.dpr = Math.min(devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.75 : 2);
+    const touch = matchMedia('(pointer: coarse)').matches;
+    // Ordinary monitors are drawn finer than they show, which smooths every edge.
+    this.dpr = Math.min(2, Math.max(devicePixelRatio || 1, touch ? 1 : 1.5));
+    const least = (v: number) => () => (this.dpr = Math.min(this.dpr, v));
+    // What to give up on a slow device, least noticeable first. Sharpness goes last, and never far.
+    this.savings = [
+      () => (this.mirrorScale = 0.32),
+      () => (this.keep = 0.7),
+      least(1.6),
+      () => (this.keep = 0.45),
+      least(touch ? 1.35 : 1),
+    ];
     this.liquid = new Liquid(this.renderer);
     this.build();
     this.resize();
@@ -143,6 +160,7 @@ export class ClubScene {
     opt.canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.renderer.setAnimationLoop(null);
+      this.clock.remove();
       this.opening?.resolve();
       opt.onLost();
     });
@@ -467,6 +485,8 @@ export class ClubScene {
     }
     this.counter.scale.setScalar(scale);
     this.counter.position.set(0, y, -17);
+    this.metre = Math.max(1, innerHeight) / (2 * tan * 15.5);
+    this.clock.layout(this.u.uAtDigit.value, this.labels.map((l) => l.position), this.u.uSize.value, scale * this.metre);
   }
 
   private arrangeCrowd() {
@@ -507,7 +527,7 @@ export class ClubScene {
     this.sign.scale.setScalar(scale);
     this.sign.position.set(0, stacked ? Math.max(4.9, 2.3 + scale * 2.7) : 4.1, -17);
 
-    const shrink = Math.min(0.5 * this.dpr, 900 / Math.max(w, h));
+    const shrink = Math.min(this.mirrorScale * this.dpr, 1000 / Math.max(w, h));
     this.arrangeCrowd();
     this.mirrorTarget.setSize(Math.round(w * shrink), Math.round(h * shrink));
     this.poke();
@@ -574,7 +594,9 @@ export class ClubScene {
       this.liquid.update(dt, !this.calm);
       this.reflect();
     }
+    this.counter.visible = false; // the vector clock stands in for it
     this.renderer.render(this.scene, this.camera);
+    this.drawClock();
   }
 
   /** Draw the room from below the floor, for the liquid surface to reflect. */
@@ -598,6 +620,15 @@ export class ClubScene {
     this.renderer.setRenderTarget(null);
     this.floor.visible = true;
     this.door.visible = door;
+  }
+
+  private metre = 40; // pixels per metre at the back wall
+  private onScreen = new Vector3();
+
+  private drawClock() {
+    const at = this.onScreen.copy(this.counter.position).project(this.camera);
+    const { uCountShow, uFill } = this.u;
+    this.clock.draw(((at.x + 1) / 2) * innerWidth, ((1 - at.y) / 2) * innerHeight, uCountShow.value, this.shown, uFill.value);
   }
 
   private look = new Vector3();
@@ -711,19 +742,20 @@ export class ClubScene {
 
   /** Drop resolution, then crowd size, if the device can't keep up. */
   private watchSpeed(raw: number) {
-    if (raw > 0.25) return;
+    const now = performance.now();
+    // Loading and compiling always stutter, so only judge once the room has been running a while.
+    if (this.opening || this.progress < 1 || !this.crowd) this.judgeFrom = now + 2500;
+    if (now < this.judgeFrom || raw > 0.25) return;
     this.frames++;
     this.slow += raw;
-    if (this.frames < 50) return;
+    if (this.frames < 60) return;
     const avg = this.slow / this.frames;
     this.frames = this.slow = 0;
-    if (avg < 0.024) return;
-    if (this.dpr > 0.9) {
-      this.dpr = Math.max(0.85, this.dpr * 0.75);
-      this.resize();
-    } else {
-      this.keep = Math.max(0.4, this.keep * 0.75);
-      this.arrangeCrowd();
-    }
+    this.strikes = avg > 0.026 ? this.strikes + 1 : 0;
+    if (this.strikes < 2) return;
+    this.strikes = 0;
+    this.savings.shift()?.();
+    this.judgeFrom = now + 1500;
+    this.resize();
   }
 }
