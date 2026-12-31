@@ -3,7 +3,7 @@ Builds src/people.bin: twelve low-detail dancers for the crowd.
 
 Source: the MakeHuman base mesh, body shapes and skeleton, which are CC0 (public domain).
   git clone --depth 1 https://github.com/makehumancommunity/makehuman.git
-  pip install numpy scipy fast-simplification
+  pip install numpy scipy fast-simplification trimesh embreex
   python tools/build-people.py path/to/makehuman/makehuman/data
 
 You only need this to change the people themselves. Their dancing lives in src/dance.ts.
@@ -12,6 +12,7 @@ import json, struct, sys
 from pathlib import Path
 import numpy as np
 import fast_simplification
+import trimesh
 from scipy.spatial import cKDTree
 
 DATA = Path(sys.argv[1])
@@ -82,6 +83,18 @@ def tube(points, radii, sides=8):
             f += [[a, a + sides, b], [b, a + sides, b + sides]]
     return np.array(v), np.array(f)
 
+def occlusion(v, n, f):
+    """How open each point is to its surroundings: creases and undersides come out darker."""
+    mesh = trimesh.Trimesh(v, f, process=False)
+    rng = np.random.default_rng(3); d = rng.normal(size=(72, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True)
+    open_, seen = np.zeros(len(v)), np.zeros(len(v))
+    for ray in d:
+        c = n @ ray; use = np.nonzero(c > 0.08)[0]
+        start = v[use] + n[use] * 0.006
+        hit = mesh.ray.intersects_first(start, np.tile(ray, (len(use), 1))) >= 0
+        open_[use] += np.where(hit, 0, c[use]); seen[use] += c[use]
+    return np.clip(open_ / np.maximum(seen, 1e-6), 0, 1)
+
 def person(sex, muscle, weight, tall, face, look):
     shape = f'{sex}-young-{muscle}muscle-{weight}weight'
     v = BASE + target(f'{face}-{sex}-young', 1) + target(f'universal-{shape}', 1)
@@ -142,13 +155,13 @@ def person(sex, muscle, weight, tall, face, look):
     if look.get('straps'):
         is_top |= shirt[suit].any(1) & (~arm[suit]).all(1)
         upper[:, 1] = np.where(~arm, np.minimum(upper[:, 1], neckline), upper[:, 1])
-    parts.append((upper, suit[is_top], WEIGHT, np.full(len(v), TOP)))
+    parts.append((upper, suit[is_top], WEIGHT, np.full(len(v), TOP), sn))
     under = np.where(leg | (~arm & (v[:, 1] <= waist + 0.12)), SKIN if look.get('bare') else BOTTOM, SKIN)
     under = np.where(leg & (v[:, 1] < 0.075), SHOES, under)
     # Trousers carry on up under the shirt, slightly slimmer, so no gap shows when it moves.
     tucked = (~arm[suit]).all(1) & (v[suit][:, :, 1].mean(1) < max(waist, edge) + 0.07)
     inner = cloth - sn * np.where(shirt & ~arm, 0.009, 0)[:, None]
-    parts.append((inner, suit[~is_top | tucked], WEIGHT, under))
+    parts.append((inner, suit[~is_top | tucked], WEIGHT, under, sn))
 
     # Head, hands and feet from the body itself.
     keep = np.isin(name, ['head', 'neck', 'handL', 'handR', 'footL', 'footR'])
@@ -263,30 +276,32 @@ def person(sex, muscle, weight, tall, face, look):
         w[:, BONES.index('hips')] = 1 - drop
         w[:, BONES.index('thighL')] = drop * side
         w[:, BONES.index('thighR')] = drop * (1 - side)
-        parts.append((sv, sk, w, np.full(len(v), TOP if look.get('dress') else BOTTOM)))
+        parts.append((sv, sk, w, np.full(len(v), TOP if look.get('dress') else BOTTOM), normals(v, sk)))
 
     # Simplify each part on its own, then join.
     total = sum(len(p[1]) for p in parts)
     share = [len(p[1]) for p in parts]
-    out_v, out_f, out_w, out_m, at = [], [], [], [], 0
-    for (pv, pf, pw, pm), count in zip(parts, share):
+    out_v, out_f, out_w, out_m, out_n, at = [], [], [], [], [], 0
+    for (pv, pf, pw, pm, *given), count in zip(parts, share):
         used, inv = np.unique(pf, return_inverse=True)
         pv, pw, pm, pf = pv[used], pw[used], pm[used], inv.reshape(-1, 3)
+        # Straightened hems have folded-over triangles, so clothes bring their own normals.
+        pn = given[0][used] if given else normals(pv, pf)  # from the full-detail surface, so the simple one shades like it
         want = max(220, int(TRIS * 1.0 * len(pf) / total)) if len(pf) > 1500 else len(pf)
         if len(pf) > want:
             sv, sf = fast_simplification.simplify(pv.astype(np.float32), pf.astype(np.int32), 1 - want / len(pf), agg=4)
             near = cKDTree(pv).query(sv)[1]
-            pv, pf, pw, pm = sv.astype(float), sf, pw[near], pm[near]
-        out_v.append(pv); out_f.append(pf + at); out_w.append(pw); out_m.append(pm); at += len(pv)
+            pv, pf, pw, pm, pn = sv.astype(float), sf, pw[near], pm[near], pn[near]
+        out_v.append(pv); out_f.append(pf + at); out_w.append(pw); out_m.append(pm); out_n.append(pn); at += len(pv)
     V, F, W, M = np.concatenate(out_v), np.concatenate(out_f), np.concatenate(out_w), np.concatenate(out_m)
-    N = np.zeros_like(V); at = 0
-    N = normals(V, F)
+    N = np.concatenate(out_n)
+    shade = occlusion(V, N, F)
     size = look['height'] / crown
     V = V * size; joints = joints * size
     order = np.argsort(-W, axis=1)[:, :3]
     w3 = np.take_along_axis(W, order, 1); w3 /= np.maximum(w3.sum(1, keepdims=True), 1e-9)
     print(f'{sex} {look["hair"]}: {len(V)} vertices, {len(F)} triangles, {V[:,1].max():.2f} m')
-    return V, N, F, order, w3, M, joints
+    return V, N, F, order, w3, M, joints, shade
 
 DRESS = dict(sleeve=0, straps=1, shirt=0.004, trouser=0.002, hem=0.1, bare=1, dress=1, heels=1)
 PEOPLE = [
@@ -308,14 +323,14 @@ PEOPLE = [
 
 blob = struct.pack('<4sII', b'CLUB', len(PEOPLE), len(BONES))
 for p in PEOPLE:
-    V, N, F, B, W, M, J = person(*p)
+    V, N, F, B, W, M, J, A = person(*p)
     blob += struct.pack('<II', len(V), len(F) * 3)
     blob += J.astype('<f4').tobytes()
     blob += np.round(V / 2.5 * 32767).astype('<i2').tobytes()  # metres / 2.5
     if len(V) % 2: blob += b'\0\0'
     blob += np.concatenate([np.round(N * 127).astype('i1').view('u1'), M.astype('u1')[:, None]], 1).tobytes()
     blob += np.concatenate([B.astype('u1'), np.zeros((len(B), 1), 'u1')], 1).tobytes()
-    blob += np.concatenate([np.round(W * 255).astype('u1'), np.zeros((len(W), 1), 'u1')], 1).tobytes()
+    blob += np.concatenate([np.round(W * 255).astype('u1'), np.round(A * 255).astype('u1')[:, None]], 1).tobytes()
     blob += F.astype('<u2').tobytes()
     if F.size % 2: blob += b'\0\0'
 OUT.write_bytes(blob)

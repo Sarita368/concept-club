@@ -28,9 +28,9 @@ npm run build       # type-check and build to dist/
 | `src/digits.ts` | The countdown numerals and labels |
 | `src/crowd.ts` | Loads the dancers and places them in the room |
 | `src/dance.ts` | The dance moves |
-| `tools/build-people.py` | Rebuilds the dancers' bodies; not needed to run the site |
+| `tools/build-people.py`, `tools/build-moves.py` | Rebuild the dancers and recorded moves; not needed to run the site |
 | `src/gels.ts` | The light colours; add a line to add a look |
-| `src/sound.ts` | Plays `public/club.mp3`, the muffled-door effect and the beat clock |
+| `src/sound.ts` | Plays `public/desires.mp3`, the muffled-door effect and the beat clock |
 | `src/tempo.ts` | Finds the track's beat, so the lights and dancers follow it |
 
 Add `#inside` to the address to go straight to the room.
@@ -60,6 +60,9 @@ The booking panel runs entirely in the browser. Nothing is sent, stored or charg
 ## Credits
 
 The dancers are built from the MakeHuman base mesh, whose assets are CC0 (public domain).
-The music is "Club" by BLESKSOUND, from [Pixabay](https://pixabay.com/music/search/club/) under the
+Some dance moves come from the Carnegie Mellon motion capture database (mocap.cs.cmu.edu), free for any
+use. The database was created with funding from NSF EIA-0196217.
+The music is [DESIRES (RnB Type Beat)](https://pixabay.com/music/beats-desires-rnb-type-beat-277125/) by
+Pixabay user 42698505, under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/).
 Three.js is MIT licensed and the Sora typeface is under the SIL Open Font License (`src/fonts/OFL.txt`).

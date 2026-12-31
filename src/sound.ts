@@ -1,7 +1,7 @@
 import { findRhythm } from './tempo';
 
 /** The music, from the public folder. Any MP3 works: its beat is found when it loads. */
-const TRACK = '/club.mp3';
+const TRACK = '/desires.mp3';
 
 /**
  * Plays the track, muffled while the door is shut. If the file is missing, a simple

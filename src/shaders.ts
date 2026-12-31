@@ -362,16 +362,17 @@ export const drop = {
 export const crowd = {
   vert: /* glsl */ `
   #define P 12
-  attribute vec4 aNormal, aBone, aWeight, aTop; attribute vec2 aWho; attribute vec3 aSkin, aHair, aBottom;
+  attribute vec4 aNormal, aBone, aWeight, aTop; attribute vec3 aWho, aSkin, aHair, aBottom;
   uniform highp sampler2D uBones; uniform float uBeat, uDance; uniform vec4 uPools[P];
-  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth;
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth, vOpen;
   mat4 rows(int b, int row){
-    vec4 x=texelFetch(uBones,ivec2(b*3,row),0), y=texelFetch(uBones,ivec2(b*3+1,row),0), z=texelFetch(uBones,ivec2(b*3+2,row),0);
+    int c=(int(aWho.x+.5)*19+b)*3;
+    vec4 x=texelFetch(uBones,ivec2(c,row),0), y=texelFetch(uBones,ivec2(c+1,row),0), z=texelFetch(uBones,ivec2(c+2,row),0);
     return transpose(mat4(x,y,z,vec4(0.,0.,0.,1.)));
   }
   void main(){
-    float f=fract((uBeat*uDance+aWho.y)/8.+1.)*64.;
-    int base=int(aWho.x+.5)*64, f0=int(f), f1=(f0+1)%64;
+    float f=fract((uBeat*uDance+aWho.z)/8.+1.)*96.;
+    int base=int(aWho.y+.5)*96, f0=int(f), f1=(f0+1)%96;
     mat4 pose=mat4(0.);
     for(int i=0;i<3;i++){
       if(aWeight[i]<.02) continue;
@@ -382,7 +383,7 @@ export const crowd = {
     vec4 w=modelMatrix*instanceMatrix*p;
     vec4 mv=viewMatrix*w;
     vN=mat3(instanceMatrix)*(mat3(pose)*aNormal.xyz); vV=cameraPosition-w.xyz;
-    vY=w.y; vRest=position*2.5;
+    vY=w.y; vRest=position*2.5; vOpen=aWeight.w;
     float kind=aNormal.w*127.;
     vColour=kind<.5?aHair:kind<1.5?aSkin:kind<2.5?aTop.rgb:kind<3.5?aBottom:kind<4.5?vec3(.13,.12,.16):vec3(.95);
     vShine=kind>1.5&&kind<2.5?aTop.a:0.; vSkin=kind>.5&&kind<1.5?1.:0.; vCloth=kind<.5?-1.:kind>1.5&&kind<3.5?1.:0.;
@@ -393,7 +394,7 @@ export const crowd = {
   }`,
   frag: /* glsl */ `
   uniform vec3 uA, uB; uniform float uPulse, uBeat;
-  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth;
+  varying vec3 vN, vV, vColour, vRest; varying float vY, vLit, vShine, vSkin, vCloth, vOpen;
   ${hash}${noise3}
   void main(){
     vec3 n=normalize(vN), v=normalize(vV);
@@ -404,7 +405,14 @@ export const crowd = {
     vec3 px=dFdx(vV), py=dFdy(vV);
     vec3 r1=cross(py,n), r2=cross(n,px); float det=dot(px,r1);
     n=normalize(abs(det)*n+sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2));
+    /* Loose strands: hair breaks up at its edges instead of ending in a hard line. */
+    if(vCloth<-.5){
+      float strand=noise(vRest*vec3(150.,26.,150.));
+      if(dot(n,v)<.42*strand*strand+.04) discard;
+    }
     vec3 c=vColour*vColour*.45+vColour*.55;
+    /* Less light reaches creases: under arms, between legs, where clothes meet skin. */
+    float ao=mix(.38,1.08,smoothstep(.15,.95,vOpen));
     float lit=min(vLit,1.5);
     vec3 key=mix(uA,vec3(1.,.95,.9),.5), fill=mix(uB,vec3(.7,.74,1.),.4);
     float above=max(dot(n,normalize(vec3(.1,.9,.1))),0.);
@@ -426,7 +434,7 @@ export const crowd = {
     /* The glow from the stage outlines everyone against the dark. */
     vec3 edge=mix(uB,uA,clamp(.45+n.y*.6,0.,1.));
     col+=edge*(pow(1.-ndv,2.8)*(.3+.22*lit+.07*uPulse)+stage*.1)*(.3+.7*smoothstep(-.6,.5,n.y-n.z*.5));
-    col*=.3+.7*smoothstep(0.,1.1,vY);
+    col*=ao*(.3+.7*smoothstep(0.,1.1,vY));
     gl_FragColor=vec4(col,1.);
   }`,
 };

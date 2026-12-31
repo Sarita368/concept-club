@@ -1,12 +1,12 @@
 import { DataTexture, DataUtils, Euler, HalfFloatType, Quaternion, RGBAFormat, Vector3 } from 'three';
 
 /**
- * The dances. Each is a function of time in beats that says where the hips, back, arms and
- * feet should be; the joints are worked out from that and stored in a texture, so the
- * graphics card can move the whole crowd by itself.
+ * The dances. Some are recordings of real people (moves.bin); the rest are functions of time
+ * in beats that say where the hips, back, arms and feet should be. The joints are worked out
+ * once and stored in a texture, so the graphics card can move the whole crowd by itself.
  */
 export const BEATS = 8; // every dance repeats after this many beats
-export const FRAMES = 64;
+export const FRAMES = 96;
 export const BONES = 19;
 
 type V = [number, number, number];
@@ -30,118 +30,105 @@ const { sin, cos, max, PI } = Math;
 const mix = (a: V, b: V, t: number): V => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const mixArm = (a: Arm, b: Arm, t: number): Arm => ({ upper: mix(a.upper, b.upper, t), fore: mix(a.fore, b.fore, t) });
 const down = (t: number) => 0.5 + 0.5 * cos(2 * PI * t); // 1 on the beat, 0 between beats
-const side = (t: number) => cos(PI * t); // one side, then the other
 const ease = (a: number, b: number, v: number) => {
   const t = Math.min(1, max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-const dances: ((t: number) => Pose)[] = [
-  // Two-step
+/** Relaxed moves written by hand. Weight changes sides every two beats, as in a slow two-step. */
+const written: ((t: number) => Pose)[] = [
+  // Two-step: step out, bring the other foot in
   (t) => {
-    const s = side(t);
-    const d = down(t);
-    const swing = (k: number): Arm => ({ upper: [0.32, -0.9, 0.1 + 0.32 * k], fore: [-0.18, 0.12 + 0.3 * k, 0.9] });
+    const s = sin((PI * t) / 2);
+    const settle = down(t) * 0.6;
+    const touch = sin((PI * t) / 2 + 0.7);
+    const swing = (k: number): Arm => ({ upper: [0.26, -0.95, 0.04 + 0.16 * k], fore: [-0.12, -0.18 + 0.16 * k, 0.9] });
     return {
-      hips: [0.1 * s, -0.05 * d - 0.015, 0],
-      hipTurn: [0.05, 0.16 * s, 0.05 * s],
-      back: [0.06 + 0.04 * d, -0.26 * s, -0.09 * s],
-      head: [0.08 * d, 0.1 * s, 0.05 * s],
-      left: swing(s),
-      right: swing(-s),
-      lift: [0.07 * max(0, -s) ** 3, 0.07 * max(0, s) ** 3],
-      heel: [0.5 * max(0, -s), 0.5 * max(0, s)],
+      hips: [0.13 * s, -0.028 * settle - 0.02, 0.01 * s],
+      hipTurn: [0.03, 0.1 * touch, 0.06 * s],
+      back: [0.05 + 0.02 * settle, -0.14 * touch, -0.1 * s],
+      head: [0.05 * settle, 0.08 * s, 0.05 * s],
+      left: swing(touch),
+      right: swing(-touch),
+      lift: [0.045 * max(0, -touch) ** 2, 0.045 * max(0, touch) ** 2],
+      heel: [0.42 * max(0, -touch), 0.42 * max(0, touch)],
     };
   },
-  // Hands in the air
+  // Easy sway with loose arms and a nod
   (t) => {
-    const s = side(t / 2);
+    const s = sin((PI * t) / 2);
+    const late = sin((PI * t) / 2 - 0.6);
     const d = down(t);
-    const up = (k: number): Arm => ({ upper: [0.42 + 0.22 * k, 0.88, 0.12], fore: [0.02 + 0.42 * k, 0.95, 0.12 + 0.1 * d] });
+    const loose = (k: number): Arm => ({ upper: [0.24, -0.97, 0.06 * k], fore: [0.02, -0.72, 0.5 + 0.12 * k] });
     return {
-      hips: [0.05 * s, 0.035 - 0.085 * d, 0],
-      hipTurn: [0.02, 0.08 * s, 0.03 * s],
-      back: [-0.04 + 0.06 * d, 0.06 * s, -0.09 * s],
-      head: [-0.12 + 0.1 * d, 0, -0.06 * s],
-      left: up(s),
-      right: up(-s),
+      hips: [0.09 * s, -0.018 * d - 0.012, 0],
+      hipTurn: [0.02, 0.07 * s, 0.07 * s],
+      back: [0.04 + 0.025 * d, 0.1 * late, -0.11 * late],
+      head: [0.09 * d, -0.05 * s, 0.05 * late],
+      left: loose(late),
+      right: loose(-late),
       lift: [0, 0],
-      heel: [0.55 * (1 - d), 0.55 * (1 - d)],
+      heel: [0.3 * max(0, -s), 0.3 * max(0, s)],
     };
   },
-  // Fist pump, changing arms halfway
-  (t) => {
-    const d = down(t);
-    const s = side(t / 2);
-    const pump: Arm = { upper: [0.34, 0.42 + 0.5 * d, 0.42 - 0.25 * d], fore: [-0.05, 0.95, 0.45 - 0.35 * d] };
-    const rest: Arm = { upper: [0.42, -0.88, -0.05 + 0.1 * d], fore: [-0.2, -0.05 + 0.2 * d, 0.9] };
-    const swap = ease(3.6, 4.4, t) - ease(7.6, 8, t);
-    return {
-      hips: [0.05 * s, 0.02 - 0.075 * d, 0],
-      hipTurn: [0.06, 0.1 * s, 0],
-      back: [0.08 * d, (0.2 - 0.4 * swap) * (0.5 + 0.5 * d), 0.05 * s],
-      head: [0.14 * d, 0, 0],
-      left: mixArm(rest, pump, swap),
-      right: mixArm(pump, rest, swap),
-      lift: [0, 0],
-      heel: [0.35 * (1 - d), 0.35 * (1 - d)],
-    };
-  },
-  // Slow hips, one arm overhead and the other by the hair
+  // Slow hips, hands resting low, one drifting up now and then
   (t) => {
     const s = sin((PI * t) / 2);
     const c = cos((PI * t) / 2);
-    const d = down(t);
-    const high: Arm = { upper: [0.3 + 0.12 * s, 0.9, 0.05], fore: [-0.5 + 0.25 * c, 0.8, 0.05] };
-    const hair: Arm = { upper: [0.85, 0.36 + 0.1 * s, 0.08], fore: [-0.62, 0.72, -0.12] };
-    const swap = ease(3, 5, t) - ease(7, 8, t);
+    const low: Arm = { upper: [0.36, -0.9, -0.02 + 0.06 * c], fore: [-0.42, -0.3, 0.75] };
+    const up: Arm = { upper: [0.62, 0.05 + 0.08 * s, 0.35], fore: [-0.5, 0.75, 0.2] };
+    const swap = ease(2.5, 4, t) - ease(6, 7.5, t);
     return {
-      hips: [0.12 * s, -0.035 - 0.02 * d, 0.05 * c],
-      hipTurn: [0.05 * c, 0.2 * c, 0.17 * s],
-      back: [-0.04 - 0.04 * c, -0.16 * c, -0.24 * s],
-      head: [-0.06, 0.1 * s, 0.12 * s],
-      left: mixArm(high, hair, swap),
-      right: mixArm(hair, high, swap),
+      hips: [0.12 * s, -0.03, 0.035 * c],
+      hipTurn: [0.04 * c, 0.14 * c, 0.14 * s],
+      back: [-0.03 - 0.02 * c, -0.12 * c, -0.2 * s],
+      head: [-0.03, 0.08 * s, 0.09 * s],
+      left: mixArm(low, up, swap),
+      right: low,
       lift: [0, 0],
       heel: [0.4 * max(0, -s), 0.4 * max(0, s)],
     };
   },
-  // Clapping overhead, hands meeting on the beat
-  (t) => {
-    const d = down(t);
-    const s = side(t / 2);
-    const arm: Arm = { upper: [0.5 - 0.12 * d, 0.84, 0.3], fore: [0.18 - 0.62 * d, 0.85, 0.12] };
-    return {
-      hips: [0.06 * s, 0.02 - 0.06 * d, 0],
-      hipTurn: [0.03, 0.1 * s, 0.05 * s],
-      back: [0.05 * d, -0.08 * s, -0.09 * s],
-      head: [0.05 * d - 0.08, 0, 0.04 * s],
-      left: arm,
-      right: arm,
-      lift: [0, 0],
-      heel: [0.4 * max(0, -s), 0.4 * max(0, s)],
-    };
-  },
-  // Shoulder groove, arms loose
-  (t) => {
-    const s = side(t);
-    const s2 = side(t / 2);
-    const d = down(t);
-    const loose = (k: number): Arm => ({ upper: [0.3, -0.94, 0.08 * k], fore: [0.06, -0.62, 0.6 + 0.2 * k] });
-    return {
-      hips: [0.07 * s2, -0.04 * d - 0.01, 0],
-      hipTurn: [0.04, 0.12 * s2, 0.06 * s2],
-      back: [0.07 + 0.05 * d, 0.2 * s, -0.12 * s2],
-      head: [0.16 * d, -0.1 * s, 0.06 * s2],
-      left: loose(s),
-      right: loose(-s),
-      lift: [0, 0],
-      heel: [0.35 * max(0, -s2), 0.35 * max(0, s2)],
-    };
-  },
+  // Slow dance, hands round a partner's waist
+  (t) => together(t, 1, { upper: [0.42, -0.78, 0.42], fore: [-0.72, 0.02, 0.62] }),
+  // Slow dance, arms round a partner's neck
+  (t) => together(t, -1, { upper: [0.4, 0.22, 0.86], fore: [-0.85, 0.42, 0.3] }),
 ];
 
-export const DANCES = dances.length;
+/** Partners face each other, so one sways left as the other sways right. */
+function together(t: number, way: number, arm: Arm): Pose {
+  const s = sin((PI * t) / 2) * way;
+  const slow = sin((PI * t) / 4);
+  return {
+    hips: [0.075 * s, -0.02, 0.012 * slow],
+    hipTurn: [0.02, 0.04 * s, 0.05 * s],
+    back: [0.06, -0.03 * s, -0.07 * s],
+    head: [0.14 + 0.03 * slow, 0.12 * way, 0.1 * way + 0.03 * s],
+    left: arm,
+    right: arm,
+    lift: [0.02 * max(0, -s), 0.02 * max(0, s)],
+    heel: [0.3 * max(0, -s), 0.3 * max(0, s)],
+  };
+}
+
+/** Where each dance is found, by name. Recordings follow the written ones, in build-moves.py's order. */
+export const MOVE = {
+  twoStep: 0,
+  sway: 1,
+  hips: 2,
+  holdWaist: 3,
+  holdNeck: 4,
+  groove: 5,
+  grooveB: 6,
+  stepA: 7,
+  stepB: 8,
+  stepC: 9,
+  stepD: 10,
+  salsaA: 11,
+  salsaB: 12,
+};
+export const DANCES = Object.keys(MOVE).length;
+const VALUES = 47; // numbers per frame of a recording
 
 const enum B {
   Hips, Spine, Chest, Neck, Head,
@@ -191,10 +178,15 @@ class Skeleton {
   /** Feet stay where they are put; the knees bend to reach. */
   private leg(thigh: B, sign: number, lift: number, raised: number) {
     const heel = this.heels + raised * (1 - this.heels * 0.6);
+    const goal = this.rest[thigh + 2].clone().add(new Vector3(sign * 0.015, lift + heel * 0.09, heel * 0.03));
+    this.reach(thigh, goal, new Vector3(sign * 0.28, 0, 1), new Quaternion().setFromEuler(new Euler(heel * 0.7, 0, 0)));
+  }
+
+  /** Bend one leg so that its ankle is at the goal and its knee points the given way. */
+  private reach(thigh: B, goal: Vector3, knees: Vector3, turn: Quaternion) {
     const foot = thigh + 2;
     this.hang(thigh, B.Hips);
     const start = this.pos[thigh];
-    const goal = this.rest[foot].clone().add(new Vector3(sign * 0.015, lift + heel * 0.09, heel * 0.03));
     const a = this.rest[thigh].distanceTo(this.rest[thigh + 1]);
     const b = this.rest[thigh + 1].distanceTo(this.rest[foot]);
     const line = goal.clone().sub(start);
@@ -202,13 +194,13 @@ class Skeleton {
     line.normalize();
     const along = (a * a - b * b + len * len) / (2 * len);
     const out = Math.sqrt(max(0, a * a - along * along));
-    const forward = new Vector3(sign * 0.28, 0, 1);
+    const forward = knees.clone();
     forward.addScaledVector(line, -forward.dot(line)).normalize();
     const knee = start.clone().addScaledVector(line, along).addScaledVector(forward, out);
     this.point(thigh, B.Hips, thigh + 1, knee.clone().sub(start));
     this.point(thigh + 1, thigh, foot, goal.clone().sub(knee));
     this.hang(foot, thigh + 1);
-    this.rot[foot].setFromEuler(new Euler(heel * 0.7, 0, 0));
+    this.rot[foot].copy(turn);
   }
 
   set(p: Pose) {
@@ -224,30 +216,71 @@ class Skeleton {
     this.leg(B.ThighL, 1, p.lift[0], p.heel[0]);
     this.leg(B.ThighR, -1, p.lift[1], p.heel[1]);
   }
+
+  /** The same, from one frame of a recording. Distances there are in leg lengths. */
+  setRecorded(v: Float32Array) {
+    const size = this.rest[B.ThighL].distanceTo(this.rest[B.ShinL]) + this.rest[B.ShinL].distanceTo(this.rest[B.FootL]);
+    const quat = (i: number) => new Quaternion(v[i], v[i + 1], v[i + 2], v[i + 3]).normalize();
+    const vec = (i: number) => new Vector3(v[i], v[i + 1], v[i + 2]);
+    const half = (q: Quaternion) => new Quaternion().slerp(q, 0.5);
+
+    this.pos[B.Hips].set(v[0] * size, this.rest[B.Hips].y + v[1] * size - 0.01 + this.heels * 0.09, v[2] * size);
+    this.rot[B.Hips].copy(quat(3));
+    for (const [bone, parent, q] of [
+      [B.Spine, B.Hips, half(quat(7))],
+      [B.Chest, B.Spine, half(quat(7))],
+      [B.Neck, B.Chest, half(quat(11))],
+      [B.Head, B.Neck, half(quat(11))],
+    ] as [B, B, Quaternion][]) {
+      this.hang(bone, parent);
+      this.rot[bone].copy(this.rot[parent]).multiply(q);
+    }
+    const arm = (i: number): Arm => ({ upper: [v[i], v[i + 1], v[i + 2]], fore: [v[i + 3], v[i + 4], v[i + 5]] });
+    this.arm(B.ClavL, 1, arm(15));
+    this.arm(B.ClavR, -1, arm(21));
+    for (const [thigh, i] of [
+      [B.ThighL, 27],
+      [B.ThighR, 37],
+    ] as [B, number][]) {
+      const foot = vec(i).multiplyScalar(size);
+      foot.y = this.rest[thigh + 2].y + max(0, foot.y) + this.heels * 0.09;
+      const turn = quat(i + 6).multiply(new Quaternion().setFromEuler(new Euler(this.heels * 0.7, 0, 0)));
+      this.reach(thigh, foot, vec(i + 3), turn);
+    }
+  }
 }
 
-/** One row per frame, three texels per bone: person, then dance, then frame. */
-export function danceTexture(people: { joints: Vector3[]; heels: boolean }[]): DataTexture {
-  const w = BONES * 3;
-  const h = people.length * DANCES * FRAMES;
+/** Three texels per bone. Dances and their frames run down the texture, people run across it. */
+export function danceTexture(people: { joints: Vector3[]; heels: boolean }[], recordings: ArrayBuffer): DataTexture {
+  const raw = new Int16Array(recordings, 8);
+  const recorded = Float32Array.from(raw, (x) => (x / 32767) * 4);
+  const w = BONES * 3 * people.length;
+  const h = DANCES * FRAMES;
   const data = new Uint16Array(w * h * 4);
-  let o = 0;
   const x = new Vector3();
   const y = new Vector3();
   const z = new Vector3();
   const move = new Vector3();
-  for (const { joints: rest, heels } of people) {
+  people.forEach(({ joints: rest, heels }, who) => {
     const body = new Skeleton(rest, heels ? 0.5 : 0);
-    for (const dance of dances) {
+    for (let d = 0; d < DANCES; d++) {
       for (let f = 0; f < FRAMES; f++) {
-        const t = (f / FRAMES) * BEATS;
-        const pose = dance(t);
-        // Nobody moves like a machine: the head looks around and the weight wanders.
-        const drift = (PI * t) / 4;
-        pose.head = [pose.head[0] * 0.8 + 0.05 * sin(drift * 2 + 1), pose.head[1] + 0.22 * sin(drift + 0.6), pose.head[2] + 0.05 * sin(drift)];
-        pose.back = [pose.back[0] + 0.03 * sin(drift * 2), pose.back[1] + 0.09 * sin(drift + 2), pose.back[2] + 0.03 * sin(drift + 1)];
-        pose.hips = [pose.hips[0] + 0.02 * sin(drift + 1), pose.hips[1], pose.hips[2] + 0.025 * sin(drift)];
-        body.set(pose);
+        if (d >= written.length) {
+          const at = ((d - written.length) * FRAMES + f) * VALUES;
+          body.setRecorded(recorded.subarray(at, at + VALUES));
+        } else {
+          const t = (f / FRAMES) * BEATS;
+          const pose = written[d](t);
+          if (d !== MOVE.holdWaist && d !== MOVE.holdNeck) {
+            // Nobody moves like a machine: the head looks around and the weight wanders.
+            const drift = (PI * t) / 4;
+            pose.head = [pose.head[0] + 0.05 * sin(drift * 2 + 1), pose.head[1] + 0.2 * sin(drift + 0.6), pose.head[2] + 0.04 * sin(drift)];
+            pose.back = [pose.back[0] + 0.02 * sin(drift * 2), pose.back[1] + 0.07 * sin(drift + 2), pose.back[2] + 0.03 * sin(drift + 1)];
+            pose.hips = [pose.hips[0] + 0.02 * sin(drift + 1), pose.hips[1], pose.hips[2] + 0.02 * sin(drift)];
+          }
+          body.set(pose);
+        }
+        let o = ((d * FRAMES + f) * w + who * BONES * 3) * 4;
         for (let b = 0; b < BONES; b++) {
           const q = body.rot[b];
           x.set(1, 0, 0).applyQuaternion(q);
@@ -260,7 +293,7 @@ export function danceTexture(people: { joints: Vector3[]; heels: boolean }[]): D
         }
       }
     }
-  }
+  });
   const t = new DataTexture(data, w, h, RGBAFormat, HalfFloatType);
   t.needsUpdate = true;
   return t;
