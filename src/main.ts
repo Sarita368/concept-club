@@ -1,6 +1,7 @@
 import './style.css';
 import { gels } from './gels';
 import { Sound } from './sound';
+import { setUpBooking } from './booking';
 import { nextEvent, timeLeft } from './event';
 import type { ClubScene } from './scene';
 
@@ -130,6 +131,10 @@ function nextGel() {
 }
 $('colour').addEventListener('click', nextGel);
 $('spill').addEventListener('click', () => club?.spill());
+setUpBooking(
+  () => event,
+  () => club?.spill(),
+);
 
 $('sound').addEventListener('click', async () => {
   const on = await sound.toggle();
@@ -185,6 +190,7 @@ const arrows: Record<string, [number, number]> = {
   ArrowDown: [0, -0.15],
 };
 addEventListener('keydown', (e) => {
+  if ($<HTMLDialogElement>('booking').open) return;
   if (e.key === 'Escape' && stage !== 'inside') void cut('inside');
   if (stage === 'inside' && arrows[e.key]) {
     e.preventDefault();

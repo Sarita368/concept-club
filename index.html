@@ -6,6 +6,13 @@
     <title>Liquid State, a night-club concept by Bescode</title>
     <meta name="description" content="Liquid State is a concept project by Bescode: an interactive night-club website where glowing liquid runs down the walls and you throw, drop and pour it." />
     <meta name="theme-color" content="#07041f" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Liquid State" />
+    <meta property="og:description" content="Open the door, throw the liquid, book your night. An interactive night-club concept by Bescode." />
+    <meta property="og:image" content="%SITE_URL%/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body data-stage="door">
@@ -38,15 +45,94 @@
     </main>
 
     <footer class="panel">
+      <button id="book" class="btn btn-main" type="button">Book your night</button>
       <p id="hint"></p>
       <div class="controls">
-        <button id="spill" class="btn btn-main" type="button">Spill</button>
+        <button id="spill" class="btn" type="button">Spill</button>
         <button id="colour" class="btn" type="button" aria-label="Change colour">Colour</button>
         <button id="sound" class="btn" type="button">Sound <span>off</span></button>
         <button id="motion" class="btn" type="button">Motion <span>on</span></button>
       </div>
       <p class="credit">Website by <a href="https://bescode.co.uk" aria-label="Bescode"><b>Bes</b>code</a></p>
     </footer>
+    <dialog id="booking" aria-labelledby="booking-title">
+      <div class="sheet">
+        <button class="btn close" type="button" data-close aria-label="Close">Close</button>
+        <div class="choose">
+          <h2 id="booking-title">Book your night</h2>
+          <p id="booking-event" class="soft"></p>
+          <p class="demo">This is a demo by Bescode. Nothing you type is sent or saved.</p>
+          <div class="tabs" role="tablist" aria-label="Ways to book">
+            <button role="tab" type="button" id="tab-vip" aria-controls="form-vip" aria-selected="true">VIP list</button>
+            <button role="tab" type="button" id="tab-table" aria-controls="form-table" aria-selected="false" tabindex="-1">Table</button>
+            <button role="tab" type="button" id="tab-tickets" aria-controls="form-tickets" aria-selected="false" tabindex="-1">Tickets</button>
+          </div>
+
+          <form id="form-vip" role="tabpanel" aria-labelledby="tab-vip" autocomplete="off">
+            <p>Skip the queue and get free entry before midnight.</p>
+            <label class="field" for="vip-name">Your name<input id="vip-name" name="name" maxlength="40" required /></label>
+            <label class="field" for="vip-email"><span>Email <small>(optional in this demo)</small></span><input id="vip-email" name="email" type="email" maxlength="80" /></label>
+            <div class="row">
+              <label for="vip-guests"><b>Guests</b><small>Bring up to 5 people</small></label>
+              <div class="stepper"><input id="vip-guests" name="guests" type="number" inputmode="numeric" min="0" max="5" value="1" required /></div>
+            </div>
+            <button class="btn btn-main" type="submit">Join the VIP list</button>
+          </form>
+
+          <form id="form-table" role="tabpanel" aria-labelledby="tab-table" autocomplete="off" hidden>
+            <div class="row">
+              <label for="table-people"><b>People</b><small>Tables seat up to 10</small></label>
+              <div class="stepper"><input id="table-people" name="people" type="number" inputmode="numeric" min="1" max="10" value="4" required /></div>
+            </div>
+            <fieldset>
+              <legend>Choose your table</legend>
+              <div class="plan">
+                <span class="plan-stage">Stage</span>
+                <span class="plan-floor">Dance floor</span>
+                <div class="tables"></div>
+                <span class="plan-bar">Bar</span>
+              </div>
+            </fieldset>
+            <p id="table-note" class="soft" aria-live="polite"></p>
+            <label class="field" for="table-name">Your name<input id="table-name" name="name" maxlength="40" required /></label>
+            <button class="btn btn-main" type="submit">Request this table</button>
+          </form>
+
+          <form id="form-tickets" role="tabpanel" aria-labelledby="tab-tickets" autocomplete="off" hidden>
+            <div class="ticket-types"></div>
+            <p class="total">Total <b id="ticket-total" aria-live="polite"></b></p>
+            <label class="field" for="ticket-name">Your name<input id="ticket-name" name="name" maxlength="40" required /></label>
+            <button class="btn btn-main" type="submit">Get tickets</button>
+            <p class="soft">A real site would take payment here. This demo doesn’t.</p>
+          </form>
+        </div>
+
+        <div class="pass-view" hidden>
+          <h2 id="pass-title" tabindex="-1">You’re in</h2>
+          <article class="pass">
+            <svg class="wordmark" viewBox="-0.2 -1.25 20.3 3.15" aria-hidden="true">
+          <!-- The Q holds liquid and drips: it is the logo on its own in favicon.svg -->
+          <path class="pour" d="M2.55 .12q.43 -.3 .85 0t.85 0a.86 .86 0 0 1 -1.7 0z" />
+          <path d="M0 -1V1h1.2M1.75 -1V1M4.4 0a1 1 0 1 0 -2 0a1 1 0 1 0 2 0M5.1 -1V.15a.85 .85 0 0 0 1.7 0V-1M7.45 -1V1M8.1 -1V1h.5a1 1 0 0 0 0 -2zM12.45 -1h-.7a.5 .5 0 0 0 0 1h.3a.5 .5 0 0 1 0 1h-.7M13 -1h1.5M13.75 -1V1M14.8 1L15.65 -1L16.5 1M15.05 .4h1.2M16.8 -1h1.5M17.55 -1V1M19.9 -1h-1.15V1h1.15M18.75 0h1" />
+          <path class="drip" d="M3.95 .9V1.45" />
+          <circle class="pour" cx="3.95" cy="1.52" r=".27" />
+        </svg>
+            <p id="pass-kind"></p>
+            <p id="pass-name"></p>
+            <p id="pass-detail"></p>
+            <div class="stub">
+              <p><b id="pass-event"></b><span id="pass-when"></span></p>
+              <p id="pass-code"></p>
+            </div>
+          </article>
+          <p class="soft">Demo pass, not valid for entry. Nothing was sent or saved.</p>
+          <div class="controls">
+            <button class="btn btn-main" type="button" data-close>Back to the party</button>
+            <button id="pass-again" class="btn" type="button">Book something else</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
     <p id="live" class="sr" aria-live="polite"></p>
     <script type="module" src="/src/main.ts"></script>
   </body>

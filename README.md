@@ -24,6 +24,7 @@ npm run build       # type-check and build to dist/
 | `src/drops.ts` | Liquid in the air: falling, thrown, splashing |
 | `src/shaders.ts` | How each surface is drawn |
 | `src/event.ts` | The event being counted down to, and what follows it |
+| `src/booking.ts` | The demo booking panel: VIP list, tables and tickets |
 | `src/digits.ts` | The countdown numerals and labels |
 | `src/crowd.ts` | Loads the dancers and places them in the room |
 | `src/dance.ts` | The dance moves |
@@ -38,6 +39,11 @@ Add `#inside` to the address to go straight to the room.
 
 Edit `opening` and `special` in `src/event.ts`. Times are London times. When the special ends,
 the page counts down to the next Saturday night by itself.
+
+## Booking is a demo
+
+The booking panel runs entirely in the browser. Nothing is sent, stored or charged.
+`public/share.jpg` is the picture shown when the link is shared.
 
 ## Accessibility
 
