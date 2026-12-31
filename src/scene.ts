@@ -460,7 +460,7 @@ export class ClubScene {
     let y = 4.5;
     if (grid) {
       // Fit between the crowd and the event text, which ends about 165px down.
-      const angle = Math.atan((1 - 330 / innerHeight) * tan) - Math.atan(1.2 / 15.5);
+      const angle = Math.atan((1 - 330 / Math.max(1, innerHeight)) * tan) - Math.atan(1.2 / 15.5);
       const top = 3.2 + 15.5 * Math.tan(angle);
       scale = Math.min(scale, (top - 2.5) / 6.15);
       y = 2.5 + scale * 2.9;
@@ -485,8 +485,9 @@ export class ClubScene {
   }
 
   private resize() {
-    const w = innerWidth;
-    const h = innerHeight;
+    // A page opened in the background can report no size at all.
+    const w = Math.max(1, innerWidth);
+    const h = Math.max(1, innerHeight);
     const aspect = w / h;
     this.camera.aspect = aspect;
     this.camera.fov = lerp(68, 50, smooth(0.5, 1.2, aspect));

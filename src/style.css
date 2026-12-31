@@ -646,6 +646,19 @@ legend {
   }
 }
 
+/* Netlify's free plan adds a badge in the bottom right corner. Leave room for it when it's there. */
+@media (min-width: 46rem) {
+  body:has(#nl-badge-frame) .credit {
+    bottom: 4.5rem;
+  }
+}
+
+@media (max-width: 45.99rem) {
+  body:has(#nl-badge-frame) .panel {
+    padding-bottom: 4.5rem;
+  }
+}
+
 .noscript {
   position: fixed;
   inset: auto 1rem 8rem;
