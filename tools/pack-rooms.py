@@ -27,3 +27,16 @@ for f in sorted(glob.glob(colour + '/*_[wt]*.json')):
     o = np.zeros((*k.shape, 3), 'uint8'); o[..., 0] = k >> 8; o[..., 1] = k & 255
     Image.fromarray(o).save(f'{here}/{n}_d.png', optimize=True)
 json.dump(cams, open(here + '/cams.json', 'w'))
+
+# The entrance is lifted to a cleaner white, without touching the hall seen through the open doors.
+for s in 'wt':
+    wall = np.array(Image.open(f'{depth}/door_{s}_d.png')).astype(float) / 65535 > 1 / 7.6
+    for n in (f'shut_{s}', f'door_{s}'):
+        src = source(n)
+        if not src: continue
+        im = Image.open(src + '.png').convert('RGB'); x = np.array(im).astype(float) / 255
+        grey = x.mean(-1, keepdims=True); y = 1 - (1 - (x * .72 + grey * .28)) ** 1.42; y = y * (1 - .25 * (1 - y) ** 3)
+        m = np.ones(x.shape[:2]) if n.startswith('shut') else np.array(Image.fromarray((wall * 255).astype('uint8')).resize(im.size, 2)) / 255
+        lilac = np.clip((x[..., 2] - x[..., 1] - .12) * 14, 0, 1) * np.clip((x[..., 0] - x[..., 1] + .05) * 25, 0, 1); m = m * (1 - lilac)  # the logo's lilac gets deeper instead
+        x = x + ((grey + (x - grey) * 2.1) * np.array([.80, .74, .98]) - x) * (lilac * np.clip((grey[..., 0] - .5) * 4, 0, 1))[..., None]
+        Image.fromarray((np.clip(x + (y - x) * m[..., None], 0, 1) * 255).astype('uint8')).save(f'{here}/{n}.jpg', quality=90, optimize=True, progressive=True)

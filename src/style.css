@@ -441,3 +441,6 @@ body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 @media(max-height:480px){#timer b{font-size:1.5rem}.say .btn{margin-top:.5rem}}
 
 .wordmark{fill:none;stroke:currentColor;stroke-width:.34;stroke-linecap:round;stroke-linejoin:round;overflow:visible}.wordmark .pour{fill:var(--lilac);stroke:none}.wordmark .drip{stroke:var(--lilac)}.pass .wordmark{width:9rem}
+
+/* The first room is white, so the logo and dots need an edge */
+.logo-top,nav a::after{filter:drop-shadow(0 0 5px #0b1c3acc)}

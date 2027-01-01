@@ -32,14 +32,16 @@ npm run build       # type-check and build to dist/
 | `src/club/sound.js` | The music, and how it changes from room to room |
 | `public/rooms/` | The pictures and depth maps of each room (`_w` for wide screens, `_t` for phones) |
 | `tools/build-rooms.py` | The 3D model of the building, rendered with Blender's `bpy` |
+| `tools/bar_kit.py`, `tools/labels/` | The bottles, glasses and bar fittings, and the made-up house labels |
+| `tools/real.py` | Lights, ducts, speakers, decks, signs and ropes |
 | `tools/pack-rooms.py` | Turns finished renders into the files in `public/rooms/` |
 
 Add `#bar`, `#balcony` or `#stage` to the address to start in that room.
 
 ## How it works
 
-Each room is a path-traced picture with an exact depth map, taken from both ends of a short walk. The browser
-pushes every point back out to its real distance and blends the two views, so you can move through it. The
+Each room is a path-traced picture with an exact depth map, taken from two or three places along a short walk. The browser
+pushes every point back out to its real distance and blends the views, so you can move through it. The
 liquid is then worked out per pixel: it reflects the room around it, and a small wave simulation carries ripples.
 
 ## Changing the event

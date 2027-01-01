@@ -12,7 +12,7 @@ const ROOMS = [ // how far you walk, and how high the liquid climbs above the fl
   // eyes: the pictures taken along the walk, as [name, how far along]. The entrance runs straight on into the hall.
   { id: 'door', walk: 7.1, from: .03, to: .03, eyes: [['door', 0], ['mid', 1]], on: true },
   { id: 'hall', walk: 10.8, from: .03, to: 1.75, eyes: [['mid', 0], ['hall', 5.8 / 10.8], ['hall2', 1]] },
-  { id: 'bar', walk: 1.7, eyes: [['bar', 0], ['bar2', 1]], from: .03, to: 1.42 },
+  { id: 'bar', walk: 3.4, eyes: [['bar', 0], ['bar3', 0.5], ['bar2', 1]], wait: .42, from: .03, to: 1.42 },
   { id: 'vip', walk: 1.3, eyes: [['vip', 0], ['vip2', 1]], from: .03, to: 1.2 },
   { id: 'stage', walk: 7, eyes: [['stage', 0], ['stage2', 1]], from: .03, to: .5 },
 ];
@@ -76,7 +76,7 @@ async function start() {
   const cams = await (await fetch(BASE + 'cams.json')).json();
   const store = {}; let done = 0;
   const picture = async (url) => createImageBitmap(await (await fetch(BASE + url)).blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-  const file = (n, s) => (n.endsWith('2') ? `${n.slice(0, -1)}_${s}2` : `${n}_${s}`);
+  const file = (n, s) => n.replace(/^([a-z]+)(\d?)$/, `$1_${s}$2`);
   const colour = async (n) => { const pic = await picture(n + '.jpg'); gl.activeTexture(gl.TEXTURE7); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); const c = texture(gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, gl.RGB, gl.UNSIGNED_BYTE, pic); gl.generateMipmap(gl.TEXTURE_2D); return c; };
   const looks = {}; const eye = (n) => (looks[n] ??= (async () => {
     const [c, dep] = await Promise.all([colour(n), picture(n + '_d.png')]); gl.activeTexture(gl.TEXTURE7); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
@@ -124,7 +124,7 @@ async function start() {
     const sway = R.id === 'bar' || R.id === 'vip' ? .16 : .34, ox = (touch.sx * sway) * lean, oz = touch.sy * .1 * lean;
     const pos = c.pos.map((p, a) => p + c.fwd[a] * walk * (a < 2 ? 1 : .25) + c.right[a] * ox + c.up[a] * oz);
     const floor = FLOORS[R.id], eye = pos[2] - floor, top = R.id === 'stage' ? R.to : eye - .03 /* right up to your eyes: from there the waterline climbs the room */;
-    const level = calm.matches ? floor + R.from : floor + R.from + (top - R.from) * (i === ROOMS.length - 1 ? ease(at) : ease((up - .08) / .92));
+    const level = calm.matches ? floor + R.from : floor + R.from + (top - R.from) * (i === ROOMS.length - 1 ? ease(at) : ease((up - (R.wait || .08)) / (1 - (R.wait || .08))));
     const size = PATCH[R.id], flatF = Math.hypot(c.fwd[0], c.fwd[1]), cx = pos[0] + c.fwd[0] / flatF * size * .46, cy = pos[1] + c.fwd[1] / flatF * size * .46;
     return { i, room, way, c, pos, tx, ty, level, size, cx, cy };
   };

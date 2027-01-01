@@ -73,8 +73,15 @@ vec3 soft(sampler2D view,vec2 q,vec4 c){vec2 e=1./vec2(textureSize(view,0));
   vec3 lo=min(min(l.rgb,r.rgb),min(d.rgb,u.rgb)),hi=max(max(l.rgb,r.rgb),max(d.rgb,u.rgb)),k=c.rgb+(c.rgb-(l.rgb+r.rgb+d.rgb+u.rgb)*.25)*.7;
   return clamp(k,min(lo,c.rgb)*.85,max(hi,c.rgb)*1.12);}
 
+// What a camera adds: haze in the air that the lights catch, and a soft glow round anything bright.
+vec3 air(sampler2D view,vec2 q,vec3 c,float far){
+  vec3 g=max(textureLod(view,q,3.).rgb-.62,0.)*.10+max(textureLod(view,q,4.5).rgb-.42,0.)*.13+max(textureLod(view,q,6.).rgb-.22,0.)*.16;
+  g/=1.+5.*dot(textureLod(view,vec2(.5),9.).rgb,vec3(.3,.6,.1)); // a bright room needs far less glow
+  vec3 mist=textureLod(view,vec2(q.x,mix(q.y,.55,.4)),7.).rgb*.55+vec3(.006,.011,.02);float k=1.-exp(-max(far-2.5,0.)*.0105);
+  return mix(c,mist*vec3(.72,.95,1.3),k*.34)+g;}
+
 vec3 room(sampler2D view,vec3 pos,vec3 right,vec3 up,vec3 fwd,vec2 tn,vec4 pool,float live,float show,vec2 q){
-  vec4 here=textureLod(view,q,0.);here.rgb=soft(view,q,here);vec2 n=(q*2.-1.)*tn;vec3 ray=fwd+right*n.x+up*n.y;
+  vec4 here=textureLod(view,q,0.);here.rgb=air(view,q,soft(view,q,here),here.a);vec2 n=(q*2.-1.)*tn;vec3 ray=fwd+right*n.x+up*n.y;
   if(show>.5){float rl=length(ray);here.rgb+=beams(pos,ray/rl,here.a*rl);}
   float k=(pool.x-pos.z)/ray.z; if(ray.z>-.0005||k<=0.||k>160.)return here.rgb;
   vec3 p=pos+ray*k;vec2 s=(p.xy-pool.yz)/pool.w+.5;float in_=live*smoothstep(0.,.03,min(min(s.x,s.y),min(1.-s.x,1.-s.y)));
@@ -139,7 +146,7 @@ void main(){
         c=mix(body<1.?c:m,m,max(body,rim*chop));c=mix(vec3(.02,.04,.08),c,mix(1.,smoothstep(0.,1.5/res.y,d),chop));}
     }
   }
-  c*=1.+beat*.55*smoothstep(.25,1.,dot(c,vec3(.3,.5,.3)));vec2 v=q-.5;c*=1.-dot(v,v)*.45;c=tone(c);c+=(h1(q*res+fract(t))-.5)/255.;o=vec4(c,1);
+  c*=1.+beat*.55*smoothstep(.25,1.,dot(c,vec3(.3,.5,.3)));vec2 v=q-.5;c*=1.-dot(v,v)*.45;c=tone(c);float lum=dot(c,vec3(.3,.6,.1));float gr=h1(floor(q*res/max(1.,res.y/1000.))+floor(fract(t*.37)*24.)*17.)-.5;c+=gr*(.03*(1.-abs(lum*2.-.8))+.006)*(1.-calm*.5);c=mix(c,vec3(lum),.05);o=vec4(c,1);
 }`;
 
 export const padV = `out vec2 uv;uniform vec3 pos,right,up,fwd,at;uniform vec2 tan_;uniform vec4 box;
