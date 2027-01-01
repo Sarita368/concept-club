@@ -165,12 +165,16 @@ export function setUpBooking(getEvent: () => ClubEvent, onBooked: () => void) {
     pass.hidden = true;
     choose.hidden = false;
   };
-  document.getElementById('book')!.addEventListener('click', () => {
-    reset();
-    find('#booking-event').textContent = `${getEvent().name}, ${getEvent().when}`;
-    dialog.showModal();
-    dialog.scrollTop = 0;
-  });
+  for (const opener of document.querySelectorAll<HTMLElement>('[data-book]')) {
+    opener.addEventListener('click', () => {
+      reset();
+      const tab = document.getElementById(`tab-${opener.dataset.book || 'vip'}`);
+      show(tab as HTMLButtonElement);
+      find('#booking-event').textContent = `${getEvent().name}, ${getEvent().when}`;
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    });
+  }
   for (const b of all('[data-close]')) b.addEventListener('click', () => dialog.close());
   find('#pass-again').addEventListener('click', () => {
     reset();

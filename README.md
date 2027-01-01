@@ -2,6 +2,10 @@
 
 A night-club website concept by [Bescode](https://bescode.co.uk). Liquid State is not a real venue.
 
+You scan in at a white doorway, then scroll through one huge building: the hall, the bar, the balcony and the
+stage. Liquid chrome covers every floor. It ripples when touched, rises as you scroll, fills the room to the
+ceiling and lifts away to show the next one.
+
 ## Run it
 
 Needs Node 22.12 or newer.
@@ -17,42 +21,45 @@ npm run build       # type-check and build to dist/
 
 | File | What it does |
 | --- | --- |
-| `index.html` | All the page text and buttons |
-| `src/main.ts` | Stages (`door`, `opening`, `inside`), buttons, touch and keyboard |
-| `src/scene.ts` | The 3D room: door, camera, lights, crowd |
-| `src/liquid.ts` | The liquid simulation for the floor and walls |
-| `src/drops.ts` | Liquid in the air: falling, thrown, splashing |
-| `src/shaders.ts` | How each surface is drawn |
+| `index.html` | All the page text, buttons and the booking panel |
+| `src/style.css` | How the words, buttons and booking panel look |
+| `src/main.ts` | The event name, countdown and booking |
 | `src/event.ts` | The event being counted down to, and what follows it |
 | `src/booking.ts` | The demo booking panel: VIP list, tables and tickets |
-| `src/clock.ts` | The countdown as sharp vector shapes over the room |
-| `src/digits.ts` | The countdown numerals and labels |
-| `src/crowd.ts` | Loads the dancers and places them in the room |
-| `src/dance.ts` | The dance moves |
-| `tools/build-people.py`, `tools/build-moves.py` | Rebuild the dancers and recorded moves; not needed to run the site |
-| `src/gels.ts` | The light colours; add a line to add a look |
-| `src/sound.ts` | Plays `public/desires.mp3`, the muffled-door effect and the beat clock |
-| `src/tempo.ts` | Finds the track's beat, so the lights and dancers follow it |
+| `src/club/journey.js` | The scroll journey: rooms, walking, rising liquid, sharpness |
+| `src/club/shaders.js` | How the rooms, liquid, chrome wave and stage lights are drawn |
+| `src/club/entry.js` | The scanner by the doors |
+| `src/club/sound.js` | The music, and how it changes from room to room |
+| `public/rooms/` | The pictures and depth maps of each room (`_w` for wide screens, `_t` for phones) |
+| `tools/build-rooms.py` | The 3D model of the building, rendered with Blender's `bpy` |
+| `tools/pack-rooms.py` | Turns finished renders into the files in `public/rooms/` |
 
-Add `#inside` to the address to go straight to the room.
+Add `#bar`, `#balcony` or `#stage` to the address to start in that room.
+
+## How it works
+
+Each room is a path-traced picture with an exact depth map, taken from both ends of a short walk. The browser
+pushes every point back out to its real distance and blends the two views, so you can move through it. The
+liquid is then worked out per pixel: it reflects the room around it, and a small wave simulation carries ripples.
 
 ## Changing the event
 
 Edit `opening` and `special` in `src/event.ts`. Times are London times. When the special ends,
 the page counts down to the next Saturday night by itself.
 
-## Booking is a demo
+## Demo parts
 
 The booking panel runs entirely in the browser. Nothing is sent, stored or charged.
+The fingerprint scanner is only for show. Nothing is read.
 `public/share.jpg` is the picture shown when the link is shared.
 
 ## Accessibility
 
-- Follows the device's reduced-motion setting, and the Motion button overrides it.
-- Lights swell about twice a second at partial contrast. Keep it that way: no strobing.
-- Sound is off until the visitor turns it on.
-- With motion off, liquid stays where you put it and nothing moves by itself.
-- Without WebGL, a still version of the room is shown.
+- With reduced motion on, rooms fade from one to the next, and nothing sways, rises or ripples by itself.
+- The scanner works with one press from a keyboard, and scrolling walks in without it.
+- Sound is off until the visitor scans in or presses Play music, and Mute is always on screen.
+- Lights swell with the music at partial contrast. Keep it that way: no strobing.
+- Without WebGL 2, the rooms are shown as still pictures.
 
 ## Hosting
 
@@ -60,10 +67,7 @@ The booking panel runs entirely in the browser. Nothing is sent, stored or charg
 
 ## Credits
 
-The dancers are built from the MakeHuman base mesh, whose assets are CC0 (public domain).
-Some dance moves come from the Carnegie Mellon motion capture database (mocap.cs.cmu.edu), free for any
-use. The database was created with funding from NSF EIA-0196217.
 The music is [DESIRES (RnB Type Beat)](https://pixabay.com/music/beats-desires-rnb-type-beat-277125/) by
 Pixabay user 42698505, under the
 [Pixabay Content License](https://pixabay.com/service/license-summary/).
-Three.js is MIT licensed and the Sora typeface is under the SIL Open Font License (`src/fonts/OFL.txt`).
+The Sora typeface is under the SIL Open Font License (`src/fonts/OFL.txt`).
