@@ -59,7 +59,7 @@ The fingerprint scanner is only for show. Nothing is read.
 
 - With reduced motion on, rooms fade from one to the next, and nothing sways, rises or ripples by itself.
 - The scanner works with one press from a keyboard, and the room links skip past it.
-- Sound is off until the visitor scans in or presses Play music, and Mute is always on screen.
+- Music starts as soon as the browser allows, usually on the first tap. Mute is always on screen, and is remembered next time.
 - Lights swell with the music at partial contrast. Keep it that way: no strobing.
 - Without WebGL 2, the rooms are shown as still pictures.
 

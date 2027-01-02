@@ -12,7 +12,7 @@ function walk() { // stroll into the hall, unless the visitor takes over
   if (calm.matches) { scrollTo(0, to); return; }
   const step = (now) => { if (stop) return; const x = Math.min(1, Math.max(0, (now - t0) / long)), k = x * x * x * (x * (x * 6 - 15) + 10); if (now > t0) scrollTo(0, from + (to - from) * k); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);
 }
-function begin() { if (entry.done || timer) return; sound.play(true).then(() => { if (timer) hush = sound.effect('scan'); }); pad.classList.add('on'); note.textContent = 'Reading…'; timer = setTimeout(pass, HOLD); }
+function begin() { if (entry.done || timer) return; sound.start().then(() => { if (timer) hush = sound.effect('scan'); }); pad.classList.add('on'); note.textContent = 'Reading…'; timer = setTimeout(pass, HOLD); }
 function cancel() { if (!timer) return; clearTimeout(timer); timer = 0; hush?.(); pad.classList.remove('on'); note.textContent = 'Keep holding for a second'; }
 function pass() { timer = 0; entry.done = true; entry.lock(false); entry.free = true; pad.classList.add('ok'); note.textContent = 'You’re in'; sound.effect('open'); navigator.vibrate?.(30); walk(); }
 pad.addEventListener('pointerdown', (e) => { e.preventDefault(); down = e.timeStamp; pad.setPointerCapture?.(e.pointerId); begin(); });

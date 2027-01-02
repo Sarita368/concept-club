@@ -180,7 +180,7 @@ async function start() {
     if (calm.matches) { go(); return; }
     await canvas.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards', easing: 'ease-in' }).finished; go(); await load(ROOMS.findIndex((R) => R.id === (a.hash === '#balcony' ? 'vip' : a.hash.slice(1))), shape).catch(() => {}); setTimeout(() => canvas.animate({ opacity: [0, 1] }, { duration: 650, fill: 'forwards', easing: 'ease-out' }), 60);
   });
-  const first = Math.floor(where()); await load(first, shape); document.documentElement.classList.add('ready');
+  const first = Math.floor(where()); await load(first, shape); document.documentElement.classList.add('ready'); sound.arrive();
   const begin = () => {
   let last = performance.now(), slow = 0, settled = last + 3500, frames = 0, since = 0;
   const tick = (now) => {

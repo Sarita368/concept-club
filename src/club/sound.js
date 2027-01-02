@@ -1,5 +1,6 @@
 // One track, heard from wherever you are: a thud through the doors outside, full and bright by the stage speakers.
-// "DESIRES" from Pixabay. Nothing plays until the visitor touches the scanner or presses Sound.
+// "DESIRES" from Pixabay. It plays from the first moment the browser allows, and stays off for
+// anyone who has pressed Mute.
 const button = document.querySelector('#sound');
 const PLACES = [ // room position, brightness in Hz, loudness, how much of the room you hear around it
   [0, 170, .34, 0], [1, 1100, .42, .42], [1.9, 1700, .5, .36], [2.2, 2600, .5, .22], [2.9, 3000, .55, .24], [3.2, 5200, .66, .2], [3.9, 7000, .74, .18], [4.2, 15000, .9, .1], [5, 19000, 1, .05],
@@ -14,10 +15,22 @@ function build() {
 }
 function tell() { button.textContent = on ? 'Mute' : 'Play music'; }
 async function play(want) {
-  try { if (!ctx) build(); on = want; tell(); if (on) { await ctx.resume(); await song.play(); } out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .15); if (!on) setTimeout(() => on || song.pause(), 700); }
+  try { if (!ctx) build(); on = want; tell(); if (on) { await Promise.race([ctx.resume(), new Promise((_, no) => setTimeout(no, 1500))]); await song.play(); } out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .15); if (!on) setTimeout(() => on || song.pause(), 700); }
   catch { on = false; tell(); }
 }
-button.addEventListener('click', () => play(!on));
+const memory = { get muted() { try { return localStorage.getItem('muted') === '1'; } catch { return this.now; } }, set muted(v) { this.now = v; try { localStorage.setItem('muted', v ? '1' : '0'); } catch {} }, now: false };
+button.addEventListener('click', () => { memory.muted = on; play(!on); });
+/** Start the music unless the visitor has chosen quiet. */
+const start = async () => { if (!on && !memory.muted) await play(true); };
+/** On arrival: play at once if the browser lets us. Most wait for a touch, so otherwise the first one anywhere starts it. */
+async function arrive() {
+  if (memory.muted || on) return; try { if (!ctx) build(); ctx.resume().catch(() => {}); } catch { return; }
+  await new Promise((r) => setTimeout(r, 250)); if (ctx.state === 'running') await start(); if (on) return;
+  const events = ['pointerdown', 'pointerup', 'touchend', 'keydown'], first = async (e) => {
+    if (e.target.closest?.('#sound')) return; await start(); if (on || memory.muted) for (const n of events) removeEventListener(n, first, true);
+  };
+  for (const n of events) addEventListener(n, first, true);
+}
 document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) song.pause(); else if (on) song.play().catch(() => {}); });
 /** A short sound made on the spot: the scan, and the air as the doors part. */
 function effect(kind) {
@@ -28,7 +41,7 @@ function effect(kind) {
   const s = new AudioBufferSourceNode(ctx, { buffer: b }), f = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 2600, Q: .6 }); f.frequency.exponentialRampToValueAtTime(420, t + 1.7); g.gain.setValueAtTime(0, t + .15); g.gain.linearRampToValueAtTime(.09, t + .3); g.gain.exponentialRampToValueAtTime(.001, t + 1.8); s.connect(f).connect(g); s.start(t + .1);
 }
 export const sound = {
-  play, effect, get on() { return on; },
+  start, arrive, effect, get on() { return on; },
   /** Move the listener: `p` is the position along the journey, `open` how far the doors are open. */
   at(p, open) {
     if (!ctx || !on || performance.now() - now < 60) return; now = performance.now(); if (p < 1) p = Math.max(p, open * .55);

@@ -37,7 +37,7 @@ section:last-child{height:480lvh}
 .say::before{content:"";position:absolute;z-index:-1;inset:-4rem -5rem -4rem -4rem;background:radial-gradient(closest-side,#02060fb8,#02060f00);pointer-events:none}
 h1,h2{font-weight:600;font-size:clamp(2.3rem,5vw,3.9rem);line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
 .say p{margin-top:.8rem;font-weight:600;font-size:clamp(1rem,1.3vw,1.15rem);color:var(--ice);max-width:27rem}
-.credit{position:fixed;z-index:3;right:var(--edge);bottom:max(2rem,env(safe-area-inset-bottom));font-size:.875rem;color:var(--ice);text-shadow:0 0 3px #06102499,0 0 12px #061024;font-weight:600}
+
 .credit a{color:inherit;font-weight:700;text-decoration:none}.credit b{color:var(--lilac)}
 #load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:1.4rem;transition:opacity .8s;z-index:4;pointer-events:none}
 #load svg{width:min(60vw,19rem)}#load i{display:block;width:min(60vw,19rem);height:3px;border-radius:3px;background:#ffffff26;overflow:hidden}
@@ -45,7 +45,7 @@ h1,h2{font-weight:600;font-size:clamp(2.3rem,5vw,3.9rem);line-height:1.02;letter
 .ready #load{opacity:0;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
 .ready .logo-top{opacity:1}.logo-top{opacity:0;transition:opacity .8s}
 .flat canvas{display:none}.flat .pic{position:sticky;top:0;width:100%;height:100lvh;object-fit:cover}.flat section{height:160lvh}
-@media(max-width:700px){nav{right:.1rem}nav a span{display:none}.say{bottom:5.2rem;right:3rem}.credit{right:auto;left:var(--edge);bottom:max(1.6rem,env(safe-area-inset-bottom))}}
+@media(max-width:700px){nav{right:.1rem}nav a span{display:none}.say{bottom:max(2.2rem,env(safe-area-inset-bottom));right:3rem}}
 @media(max-height:480px){nav a{min-height:36px}h1,h2{font-size:2rem}.say{bottom:1.2rem}}
 .sr {
   position: absolute;
@@ -436,7 +436,6 @@ legend {
 #timer b{font-size:clamp(2.1rem,4.6vw,3.6rem);font-weight:700;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;min-width:1.25em}
 .noscript{position:fixed;z-index:5;inset:auto var(--edge) 2rem}
 /* Netlify can add its own badge to the corner: leave it room */
-body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 @media(max-width:700px){body:has(#nl-badge-frame) .say{bottom:8rem}.logo-top{width:8.4rem}.top .btn,#sound{padding:0 .85rem}#stage .say{right:1rem}}
 @media(max-height:480px){#timer b{font-size:1.5rem}.say .btn{margin-top:.5rem}}
 
@@ -447,7 +446,6 @@ body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 
 .top .btn-main{box-shadow:0 1px 10px #0b1c3a59}
 
-.ready .credit{opacity:1}.credit{opacity:0;transition:opacity .8s;padding:.35rem .8rem;margin:-.35rem -.8rem;border-radius:99px;background:#050a14c0}
 
 /* The doors are shut: the page waits for the scanner, which glows to show it is the way in */
 .locked{overflow:hidden;overscroll-behavior:none}.locked canvas{touch-action:none}
@@ -455,3 +453,9 @@ body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 .locked #pad:not(.on)::after{animation:invite 2.6s ease-in-out infinite}.locked #pad.nudge:not(.on)::after{animation:invite .65s ease-in-out infinite}
 @keyframes invite{50%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.locked #pad:not(.on)::after{animation:none;opacity:.7}}
+
+/* Website by Bescode: signed under the logo, clear of anything a host adds to the corners */
+.brand{display:grid;justify-items:start;gap:.45rem}
+.credit{pointer-events:auto;font-size:.8125rem;font-weight:600;line-height:1.3;color:var(--ice);padding:.25rem .7rem;margin-left:-.15rem;border-radius:99px;background:#050a14b8;opacity:0;transition:opacity .8s}
+.ready .credit{opacity:1}
+@media(max-width:420px){.credit{font-size:.75rem;padding:.2rem .55rem}.top{gap:.4rem}.top .btn,#sound{padding:0 .7rem}}
