@@ -50,7 +50,9 @@ def fit_out(y0, y1, floor=0):
         if i % 3 == 1: exit_sign((24.2, y + .6, 2.5), -math.pi / 2)
         if i % 3 == 0: exit_sign((15.62, y, 6.55), 0)
     for k in range(int((y1 - y0) / 2)):                      # posts and clamps along the glass
-        for x in (15.5, -14.5): tube([(x, y0 + 16 + k * 2, 7.1), (x, y0 + 16 + k * 2, 8.62)], .022, ALU)
+        for x in (15.5, -14.5):
+            y = y0 + 16 + k * 2
+            if MEZZ[0] <= y <= MEZZ[1] and not (x > 0 and LANDING[0] < y < LANDING[1]): tube([(x, y, 7.1), (x, y, 8.62)], .022, ALU)
 def line_array(x, y, z, n=8, s=1):
     for k in range(n): t = k * .05; speaker((x, y - math.sin(t) * k * .09, z - k * .36), (1.25, .55, .33), -1, ((0, 0, .1), (-.33, 0, .13), (.33, 0, .13)))
     tube([(x - .5, y, z + .2), (x - .5, y, z + 9)], .014, ALU); tube([(x + .5, y, z + .2), (x + .5, y, z + 9)], .014, ALU); box((x, y, z + .2), (1.3, .6, .06), ALU)

@@ -106,6 +106,7 @@ def blob(name, cx, cy, cz, r, stretch, seed, detail=6, amp=.22, tail=0):
     me.materials.append(CHROME); o.location = (cx, cy, cz); return o
 
 # ---------- the building
+LANDING = (18.9, 24.6)                                  # where the escalators meet the balcony
 def hall(length=86, start=-10):
     box((6, start + length / 2, -.15), (90, length + 30, .3), FLOOR)
     # leaning ribs on the left that sweep right across the roof, with a second layer crossing behind
@@ -122,10 +123,15 @@ def hall(length=86, start=-10):
     # mezzanine on both sides with glass fronts and a line of light
     for x, w, z in ((20.5, 10, 7.2), (-17, 5, 7.2)):
         box((x, start + length / 2 + 14, z), (w, length - 26, .5), DARK)
-        ex = x - w / 2 if x > 0 else x + w / 2
-        box((ex, start + length / 2 + 14, z + .85), (.04, length - 26, 1.1), GLASS); box((ex, start + length / 2 + 14, z + 1.42), (.07, length - 26, .06), STEEL)
+        ex = x - w / 2 if x > 0 else x + w / 2; y0, y1 = start + 27, start + length + 1; globals()['MEZZ'] = (y0, y1)
+        for p, q in (((y0, LANDING[0]), (LANDING[1], y1)) if x > 0 and y0 < LANDING[0] < y1 and ROOM != 'vip' and ROOM != 'stage' else ((y0, y1),)):   # glass, with a way through at the escalators
+            box((ex, (p + q) / 2, z + .85), (.04, q - p, 1.1), GLASS); box((ex, (p + q) / 2, z + 1.42), (.07, q - p, .06), STEEL)
         box((ex, start + length / 2 + 14, z - .3), (.08, length - 26, .05), LEDV if x > 0 else LED)
-def escalators(x0=10.5, y0=17, rise=7.2, run=12.5, count=2):
+def escalators(x0=13.6, y0=20.2, rise=7.45, run=12.5, count=2):
+    box(((x0 + 16.2) / 2, y0 + 1.55, rise - .11), (16.2 - x0, 5.6, .22), DARK, bevel=.02); box(((x0 + 15.5) / 2, y0 + 1.55, rise + .012), (15.5 - x0, 5.3, .02), STEP)   # landing, flush with the balcony floor
+    box((x0 + .02, y0 + 1.55, rise + .026), (.05, 5.3, .01), LED)
+    for s in (-1, 1): box(((x0 + 15.5) / 2, y0 + 1.55 + s * 2.72, rise + .55), (15.5 - x0, .04, 1.1), GLASS); box(((x0 + 15.5) / 2, y0 + 1.55 + s * 2.72, rise + 1.12), (15.5 - x0, .07, .06), STEEL)
+    for s in (-1, 1): tube([(x0 + .9, y0 + 1.55 + s * 1.9, 0), (x0 + .9, y0 + 1.55 + s * 1.9, rise - .2)], .16, CONC)   # columns that carry it
     ang = math.atan2(rise, run)
     for e in range(count):
         y = y0 + e * 3.1

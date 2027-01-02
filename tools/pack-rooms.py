@@ -37,6 +37,5 @@ for s in 'wt':
         im = Image.open(src + '.png').convert('RGB'); x = np.array(im).astype(float) / 255
         grey = x.mean(-1, keepdims=True); y = 1 - (1 - (x * .72 + grey * .28)) ** 1.42; y = y * (1 - .25 * (1 - y) ** 3)
         m = np.ones(x.shape[:2]) if n.startswith('shut') else np.array(Image.fromarray((wall * 255).astype('uint8')).resize(im.size, 2)) / 255
-        lilac = np.clip((x[..., 2] - x[..., 1] - .12) * 14, 0, 1) * np.clip((x[..., 0] - x[..., 1] + .05) * 25, 0, 1); m = m * (1 - lilac)  # the logo's lilac gets deeper instead
-        x = x + ((grey + (x - grey) * 2.1) * np.array([.80, .74, .98]) - x) * (lilac * np.clip((grey[..., 0] - .5) * 4, 0, 1))[..., None]
+        lilac = np.clip((x[..., 2] - x[..., 1] - .12) * 14, 0, 1) * np.clip((x[..., 0] - x[..., 1] + .05) * 25, 0, 1); m = m * (1 - lilac)  # the logo keeps its own pale colour
         Image.fromarray((np.clip(x + (y - x) * m[..., None], 0, 1) * 255).astype('uint8')).save(f'{here}/{n}.jpg', quality=90, optimize=True, progressive=True)

@@ -11,9 +11,9 @@ const FLOORS = { door: 0, hall: 0, bar: 0, vip: 7.2, stage: 0 };
 const ROOMS = [ // how far you walk, and how high the liquid climbs above the floor, from the start to the end of a room
   // eyes: the pictures taken along the walk, as [name, how far along]. The entrance runs straight on into the hall.
   { id: 'door', walk: 7.1, from: .03, to: .03, eyes: [['door', 0], ['mid', 1]], on: true },
-  { id: 'hall', walk: 10.8, from: .03, to: 1.75, eyes: [['mid', 0], ['hall', 5.8 / 10.8], ['hall2', 1]] },
-  { id: 'bar', walk: 3.4, eyes: [['bar', 0], ['bar3', 0.5], ['bar2', 1]], wait: .42, from: .03, to: 1.42 },
-  { id: 'vip', walk: 1.3, eyes: [['vip', 0], ['vip2', 1]], from: .03, to: 1.2 },
+  { id: 'hall', walk: 10.8, from: .03, to: 1.75, eyes: [['mid', 0], ['hall', 5.8 / 10.8], ['hall2', 1]], wait: .34 },
+  { id: 'bar', walk: 3.4, eyes: [['bar', 0], ['bar3', 0.5], ['bar2', 1]], wait: .5, from: .03, to: 1.42 },
+  { id: 'vip', walk: 1.3, eyes: [['vip', 0], ['vip2', 1]], wait: .4, from: .03, to: 1.2 },
   { id: 'stage', walk: 7, eyes: [['stage', 0], ['stage2', 1]], from: .03, to: .5 },
 ];
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
@@ -123,7 +123,7 @@ async function start() {
     const lean = calm.matches ? 0 : 1, k = W / H < ar ? .95 : .95 * ar / (W / H), ty = lens.ty * k, tx = ty * W / H;
     const sway = R.id === 'bar' || R.id === 'vip' ? .16 : .34, ox = (touch.sx * sway) * lean, oz = touch.sy * .1 * lean;
     const pos = c.pos.map((p, a) => p + c.fwd[a] * walk * (a < 2 ? 1 : .25) + c.right[a] * ox + c.up[a] * oz);
-    const floor = FLOORS[R.id], eye = pos[2] - floor, top = R.id === 'stage' ? R.to : eye - .03 /* right up to your eyes: from there the waterline climbs the room */;
+    const floor = FLOORS[R.id], eye = pos[2] - floor, top = R.on || R.id === 'stage' ? R.to : eye - .03 /* right up to your eyes: from there the waterline climbs the room */;
     const level = calm.matches ? floor + R.from : floor + R.from + (top - R.from) * (i === ROOMS.length - 1 ? ease(at) : ease((up - (R.wait || .08)) / (1 - (R.wait || .08))));
     const size = PATCH[R.id], flatF = Math.hypot(c.fwd[0], c.fwd[1]), cx = pos[0] + c.fwd[0] / flatF * size * .46, cy = pos[1] + c.fwd[1] / flatF * size * .46;
     return { i, room, way, c, pos, tx, ty, level, size, cx, cy };
@@ -178,7 +178,7 @@ async function start() {
     if (now > settled) { frames++; since += dt; if (since > 2) { slow = frames / since < 50 ? slow + 1 : 0; frames = since = 0; if (slow > 1 && ratio > 1) { ratio = Math.max(desk ? 1 : 1.25, ratio * .82); slow = 0; settled = now + 2000; } } }
     const want = where(); open = calm.matches ? (want > .02 || entry.done ? 1 : 0) : clamp(open + dt / 1.9 * (entry.done || want > .1 ? 1 : want < .02 ? -1 : 0)); if (shown < 1) open = Math.max(open, clamp((shown - .1) / .4)); else open = 1; beat += (sound.beat() - beat) * (1 - Math.exp(-dt * (sound.beat() > beat ? 40 : 7)));
     
-    if (calm.matches || Math.abs(want - shown) > 1.2) { shown = want; glide = 0; } else for (let n = 0; n < 4; n++) { glide += ((want - shown) * 42 - glide * 13) * dt / 4; shown += glide * dt / 4; } // a soft spring: it eases in as well as out
+    if (calm.matches || Math.abs(want - shown) > 3) { shown = want; glide = 0; } else for (let n = 0; n < 4; n++) { glide += ((want - shown) * 42 - glide * 13) * dt / 4; const top = .34 + Math.max(0, Math.abs(want - shown) - .5) * .7; glide = clamp(glide, -top, top); shown += glide * dt / 4; } // a soft spring with a speed limit, so a hard flick still gives you time to look
     shown = clamp(shown, 0, ROOMS.length - 1e-5); captions(shown);
     touch.sx += (touch.px - touch.sx) * (1 - Math.exp(-dt * 2.5)); touch.sy += (touch.py - touch.sy) * (1 - Math.exp(-dt * 2.5));
     pace += (clamp(Math.abs(scrollY - lastY) / Math.max(dt, .008) / 2600) - pace) * (1 - Math.exp(-dt * 3)); lastY = scrollY;
