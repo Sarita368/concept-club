@@ -30,7 +30,8 @@ export const leafF = `in vec2 uv;in float far;uniform sampler2D pic;out vec4 o;v
 export const joinF = `in vec2 uv;out vec4 o;uniform sampler2D one,two;uniform float way;uniform vec3 pos,right,up,fwd,from2;uniform vec2 tan_,tan2;
 void main(){vec4 a=texelFetch(one,ivec2(gl_FragCoord.xy),0),b=texelFetch(two,ivec2(gl_FragCoord.xy),0);float w=way;
   vec2 n=(uv*2.-1.)*tan_;vec3 p=pos+(fwd+right*n.x+up*n.y)*abs(a.a)-from2;float z=dot(p,fwd);vec2 e=1.-abs(vec2(dot(p,right),dot(p,up))/(z*tan2));if(way<1.&&a.a>0.)w*=z>0.?smoothstep(0.,.18,min(e.x,e.y)):0.;
-  if(a.a<0.&&b.a>0.)w=1.;else if(b.a<0.&&a.a>0.)w=0.;
+  if(b.a<-190.&&a.a>-190.)w=0.;else if(a.a<-190.&&b.a>-190.)w=1.; // one of them never saw this spot
+  else if(a.a<0.&&b.a>0.)w=1.;else if(b.a<0.&&a.a>0.)w=0.;
   else if(a.a<0.&&b.a<0.)w=-a.a>-b.a?0.:1.;
   else if(way>0.&&way<1.){float za=abs(a.a),zb=abs(b.a);if(abs(za-zb)>.06*min(za,zb))w=za<zb?0.:1.;}
   o=vec4(mix(a.rgb,b.rgb,w),mix(abs(a.a),abs(b.a),step(.5,w)));}`;
