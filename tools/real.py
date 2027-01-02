@@ -10,7 +10,7 @@ def joints(m, gap, tone=.12):
     s = N('ShaderNodeMath'); s.operation = 'MULTIPLY_ADD'; s.inputs[1].default_value = .42; lk(st.outputs['Fac'], s.inputs[0]); lk(a.outputs[0], s.inputs[2])
     dark = N('ShaderNodeMath'); dark.operation = 'MULTIPLY_ADD'; dark.inputs[1].default_value = -.72; lk(line.outputs[0], dark.inputs[0]); lk(s.outputs[0], dark.inputs[2]); mx = N('ShaderNodeMath'); mx.operation = 'MAXIMUM'; mx.inputs[1].default_value = .03; lk(dark.outputs[0], mx.inputs[0])
     col = b.inputs['Base Color'].default_value[:]; hs = N('ShaderNodeHueSaturation'); hs.inputs['Color'].default_value = col; lk(mx.outputs[0], hs.inputs['Value']); lk(hs.outputs[0], b.inputs['Base Color'])
-joints(CONC, 2.35)
+if ROOM != "bar": joints(CONC, 2.35)
 MATTE = mat('matte', (.018, .019, .022), .62, bump=.15, scale=30); GRILLE = mat('grille', (.03, .032, .036), .5, .5, bump=.6, scale=180); ALU = mat('alu', (.5, .52, .55), .38, 1, rough_var=.1, scale=12)
 LENS = mat('lens', emit=(.82, .9, 1), power=40); DOWN = mat('down', emit=(1, .86, .7), power=16); SIGN = mat('sign', emit=(.03, .62, .24), power=2.2); WHITEL = mat('whitel', emit=(.9, 1, .94), power=3); ROPE = mat('rope', (.04, .06, .2), .8, bump=.3, scale=60)
 DOT = [mat('dot%d' % i, emit=c, power=6) for i, c in enumerate([(.1, .5, 1), (.5, .4, 1), (.1, .9, .7), (1, .5, .15)])]

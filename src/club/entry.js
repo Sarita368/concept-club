@@ -4,8 +4,8 @@ import { sound } from './sound.js';
 const pad = document.querySelector('#pad'), note = document.querySelector('#note'), HOLD = 1150;
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 let timer, hush;
-function walk() { // stroll to the middle of the hall, unless the visitor takes over
-  const to = document.querySelector('#hall').offsetTop + innerHeight * .35, from = scrollY, t0 = performance.now() + 900, long = 5200; let stop = false;
+function walk() { // stroll into the hall, unless the visitor takes over
+  const to = document.querySelector('#hall').offsetTop + innerHeight * 1.1, from = scrollY, t0 = performance.now() + 900, long = 7500; let stop = false;
   const quit = () => { stop = true; }; for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, quit, { once: true, passive: true });
   if (calm.matches) { scrollTo(0, to); return; }
   const step = (now) => { if (stop) return; const x = Math.min(1, Math.max(0, (now - t0) / long)), k = x * x * x * (x * (x * 6 - 15) + 10); if (now > t0) scrollTo(0, from + (to - from) * k); if (x < 1) requestAnimationFrame(step); }; requestAnimationFrame(step);

@@ -40,7 +40,7 @@ Add `#bar`, `#balcony` or `#stage` to the address to start in that room.
 
 ## How it works
 
-Each room is a path-traced picture with an exact depth map, taken from two or three places along a short walk. The browser
+Each room is a path-traced picture with an exact depth map, taken from several places along a walk. The browser
 pushes every point back out to its real distance and blends the views, so you can move through it. The
 liquid is then worked out per pixel: it reflects the room around it, and a small wave simulation carries ripples.
 

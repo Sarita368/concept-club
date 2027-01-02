@@ -98,7 +98,7 @@ vec3 room(sampler2D view,vec3 pos,vec3 right,vec3 up,vec3 fwd,vec2 tn,vec4 pool,
   vec3 L=vec3(dot(R,right),dot(R,up),dot(R,fwd)),P=vec3(dot(p-pos,right),dot(p-pos,up),dot(p-pos,fwd));
   float l=.12+k*.01,b=0.;vec2 u=q;bool hit=false;
   for(int i=0;i<26;i++){vec3 c=P+L*l;if(c.z<.15)break;u=c.xy/(c.z*tn)*.5+.5;if(u.x<0.||u.x>1.||u.y>1.||u.y<0.)break;
-    float z=textureLod(view,u,0.).a;if(c.z>z+.02&&c.z-z<1.2+l*.35){hit=true;break;}b=l;l=l*1.2+.1;}
+    float z=textureLod(view,u,0.).a;if(c.z>z+.02&&c.z-z<.3+l*.24){hit=true;break;}b=l;l=l*1.2+.1;}
   vec3 col;
   if(hit){for(int i=0;i<5;i++){float m=(b+l)*.5;vec3 c=P+L*m;u=c.xy/(c.z*tn)*.5+.5;if(c.z>textureLod(view,u,0.).a)l=m;else b=m;}}
   else{vec3 c=P+L*(L.z>0.?24.:3.);vec2 w=c.xy/(max(c.z,.6)*tn)*.5+.5;w.y=.5+max(w.y-.5,0.);u=fold(w);}

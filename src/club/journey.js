@@ -8,13 +8,14 @@ import { entry } from './entry.js';
 const BASE = `${import.meta.env.BASE_URL}rooms/`;
 
 const FLOORS = { door: 0, hall: 0, bar: 0, vip: 7.2, stage: 0 };
-const ROOMS = [ // how far you walk, and how high the liquid climbs above the floor, from the start to the end of a room
-  // eyes: the pictures taken along the walk, as [name, how far along]. The entrance runs straight on into the hall.
-  { id: 'door', walk: 7.1, from: .03, to: .03, eyes: [['door', 0], ['mid', 1]], on: true },
-  { id: 'hall', walk: 10.8, from: .03, to: 1.75, eyes: [['mid', 0], ['hall', 5.8 / 10.8], ['hall2', 1]], wait: .34 },
-  { id: 'bar', walk: 3.4, eyes: [['bar', 0], ['bar3', 0.5], ['bar2', 1]], wait: .5, from: .03, to: 1.42 },
-  { id: 'vip', walk: 1.3, eyes: [['vip', 0], ['vip2', 1]], wait: .4, from: .03, to: 1.2 },
-  { id: 'stage', walk: 7, eyes: [['stage', 0], ['stage2', 1]], from: .03, to: .5 },
+// from, to: how high the liquid is above the floor at the start and end of a room. wait: how much of the walk is done
+// before it starts to rise. eyes: the pictures taken along the walk, in order. Where each one stood is in cams.json.
+const ROOMS = [
+  { id: 'door', eyes: ['door', 'mid'], from: .03, to: .03, on: true }, // runs straight on into the hall
+  { id: 'hall', eyes: ['mid', 'hall', 'hall2', 'hall3', 'hall4'], from: .03, wait: .77 },
+  { id: 'bar', eyes: ['bar4', 'bar5', 'bar', 'bar3', 'bar2'], from: .03, wait: .78 },
+  { id: 'vip', eyes: ['vip', 'vip2', 'vip3', 'vip4'], from: -7.17, wait: .36 }, // the hall below fills first, then the balcony
+  { id: 'stage', eyes: ['stage3', 'stage', 'stage2', 'stage4'], from: .03, to: .5 },
 ];
 const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -38,16 +39,16 @@ function where() {
   const s = sections[i], room = s.offsetHeight - (i === sections.length - 1 ? innerHeight : 0);
   return i + clamp((y - s.offsetTop) / room, 0, .99999);
 }
-const PASS = .64; // from here to the end of a room, the chrome climbs to the ceiling and then lifts away
+const PASS = .8; // from here to the end of a room, the chrome climbs to the ceiling and then lifts away
 const COVER = .56; // how far through that the picture is all chrome, and one room can become the next
 const HIDDEN = PASS + (1 - PASS) * COVER, LEAD = 1 - HIDDEN;
 /** How far along its walk a room is. You are already moving when the chrome uncovers it, and still moving when it closes. */
-const stroll = (i, f) => { const last = i === ROOMS.length - 1, lead = i > 0 && !ROOMS[i - 1].on ? LEAD : 0; return ROOMS[i].on ? f : clamp((f + lead) / ((last ? 1 : HIDDEN) + lead)); };
+const stroll = (i, f) => { const last = i === ROOMS.length - 1, lead = i > 0 && !ROOMS[i - 1].on ? LEAD : 0; return ROOMS[i].on ? f : 1 - (1 - clamp((f + lead) / ((last ? 1 : HIDDEN) + lead))) ** 1.25; };
 function captions(p) {
   const i = Math.floor(p), f = p - i, last = i === ROOMS.length - 1, on = ROOMS[i].on;
   says.forEach((s, k) => {
     let o = 0;
-    if (k === i) o = (i ? ease((f - .05) / .08) : 1) * (last ? 1 : on ? 1 - ease(f / .12) : 1 - ease((f - .44) / .1));
+    if (k === i) o = (i ? ease((f - .05) / .08) : 1) * (last ? 1 : on ? 1 - ease(f / .12) : 1 - ease((f - .5) / .1));
     s.style.opacity = o; s.style.visibility = o > .01 ? 'visible' : 'hidden';
   });
   const at = !last && !on && f > PASS + .1 ? i + 1 : i;
@@ -84,12 +85,23 @@ async function start() {
     return { c, d, dw: dep.width, dh: dep.height, cam: cams[n] };
   })());
   const load = (i, shape) => (store[i + shape] ??= (async () => {
-    const R = ROOMS[i], room = await Promise.all(R.eyes.map(([n]) => eye(file(n, shape)))); if (R.id === 'door') {
+    const R = ROOMS[i], room = await Promise.all(R.eyes.map((n) => eye(file(n, shape))));
+    const c = room[0].cam, s = c.fwd.map((k, a) => k * (a < 2 ? 1 : .25)), m = s.reduce((q, k) => q + k * k, 0);
+    room.walk = Math.max(...(room.at = room.map(({ cam }) => cam.pos.reduce((q, k, a) => q + (k - c.pos[a]) * s[a], 0) / m))); room.at = room.at.map((d) => d / room.walk); // metres, then how far along each picture is
+    if (R.id === 'door') {
       room.shut = await colour(`shut_${shape}`); const pic = await createImageBitmap(await (await fetch(`${BASE}ped_${shape}.webp`)).blob(), { premultiplyAlpha: 'premultiply' });
       gl.activeTexture(gl.TEXTURE7); room.pad = texture(gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, pic); gl.generateMipmap(gl.TEXTURE_2D); room.padCam = cams[`ped_${shape}`];
     }
     store[i + shape].room = room; return room;
   })());
+
+  /** Keep this room and the ones either side ready, and let go of the rest: phones have little room for pictures. */
+  let centre = -1; const settle = async (i) => {
+    if (i === centre) return; centre = i; const near = [i, i + 1, i - 1].filter((k) => ROOMS[k]), keep = new Set(near.flatMap((k) => ROOMS[k].eyes.map((n) => file(n, shape))));
+    for (const k of Object.keys(store)) if (!near.some((q) => q + shape === k)) { const old = store[k]; delete store[k]; old.then((room) => { for (const t of [room.shut, room.pad]) if (t) gl.deleteTexture(t); }).catch(() => {}); }
+    for (const n of Object.keys(looks)) if (!keep.has(n)) { const old = looks[n]; delete looks[n]; old.then((e) => { gl.deleteTexture(e.c); gl.deleteTexture(e.d); }).catch(() => {}); }
+    for (const k of near) { if (centre !== i) return; await load(k, shape).catch((e) => { console.error(e); delete store[k + shape]; }); }
+  };
 
   // ---- a fine net that each picture is draped over
   const grids = {}; const grid = (shape) => (grids[shape] ??= (() => {
@@ -111,14 +123,14 @@ async function start() {
 
   // ---- ripples, kept for the patch of liquid in front of you
   const SIM = 320; let waves = [target(SIM, SIM), target(SIM, SIM)]; const touch = { x: 0, y: 0, on: 0, lx: 0, ly: 0, px: 0, py: 0, sx: 0, sy: 0 }; const pokes = [];
-  const PATCH = { door: 22, hall: 22, bar: 14, vip: 14, stage: 24 };
+  const PATCH = { door: 22, hall: 22, bar: 14, vip: 44, stage: 24 };
   let pace = 0, glide = 0, open = 0, beat = 0, lastY = scrollY, shown = where();
   const aim = (e) => { touch.px = e.clientX / innerWidth * 2 - 1; touch.py = 1 - e.clientY / innerHeight * 2; };
   addEventListener('pointermove', (e) => { aim(e); pokes.push([touch.px, touch.py, e.pointerType === 'mouse' ? .5 : .8]); if (pokes.length > 6) pokes.shift(); }, { passive: true });
   addEventListener('pointerdown', (e) => { aim(e); pokes.push([touch.px, touch.py, 3.2]); }, { passive: true });
 
   const view = (i, at) => { const f = stroll(i, at), up = clamp(at / PASS);
-    const room = store[i + shape]?.room; if (!room) return null; const R = ROOMS[i], c = room[0].cam, way = calm.matches ? 0 : clamp(f), walk = calm.matches ? 0 : R.walk * f;
+    const room = store[i + shape]?.room; if (!room) return null; const R = ROOMS[i], c = room[0].cam, way = calm.matches ? 0 : clamp(f), walk = calm.matches ? 0 : room.walk * f;
     const lens = room.reduce((a, b) => (b.cam.tx < a.cam.tx ? b : a)).cam, ar = lens.tx / lens.ty; // some pictures are wider than the view needs
     const lean = calm.matches ? 0 : 1, k = W / H < ar ? .95 : .95 * ar / (W / H), ty = lens.ty * k, tx = ty * W / H;
     const sway = R.id === 'bar' || R.id === 'vip' ? .16 : .34, ox = (touch.sx * sway) * lean, oz = touch.sy * .1 * lean;
@@ -131,8 +143,8 @@ async function start() {
   const camera = (p, v) => { p.set('pos', ...v.pos); p.set('right', ...v.c.right); p.set('up', ...v.c.up); p.set('fwd', ...v.c.fwd); p.set('tan_', v.tx, v.ty); };
   const leaf = gl.createVertexArray();
   const drape = (v, to) => {
-    const g = grid(shape), E = ROOMS[v.i].eyes; let n = 0; while (n < E.length - 2 && v.way >= E[n + 1][1]) n++;
-    const way = clamp((v.way - E[n][1]) / (E[n + 1][1] - E[n][1])), isDoor = v.room.shut;
+    const g = grid(shape), at = v.room.at; let n = 0; while (n < at.length - 2 && v.way >= at[n + 1]) n++;
+    const way = clamp((v.way - at[n]) / (at[n + 1] - at[n])), isDoor = v.room.shut;
     [0, 1].forEach((e) => {
       if (way === 1 - e) return; const eye = v.room[n + e], cam = eye.cam;
       gl.bindFramebuffer(gl.FRAMEBUFFER, eyes[e].f); gl.viewport(0, 0, W, H); gl.enable(gl.DEPTH_TEST); gl.clearColor(.002, .006, .018, -200); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -163,11 +175,11 @@ async function start() {
   };
 
   // ---- each frame
-  resize(); addEventListener('resize', resize);
+  resize(); addEventListener('resize', () => { const was = shape; resize(); if (shape !== was) centre = -1; });
   for (const a of links) a.addEventListener('click', async (e) => { // straight to a room: dip to dark, rather than racing through everything between
     e.preventDefault(); const go = () => { scrollTo(0, document.querySelector(a.hash).offsetTop + (a.hash === '#door' ? 0 : innerHeight * .25)); shown = where(); glide = 0; };
     if (calm.matches) { go(); return; }
-    await canvas.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards', easing: 'ease-in' }).finished; go(); setTimeout(() => canvas.animate({ opacity: [0, 1] }, { duration: 650, fill: 'forwards', easing: 'ease-out' }), 60);
+    await canvas.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards', easing: 'ease-in' }).finished; go(); await load(ROOMS.findIndex((R) => R.id === (a.hash === '#balcony' ? 'vip' : a.hash.slice(1))), shape).catch(() => {}); setTimeout(() => canvas.animate({ opacity: [0, 1] }, { duration: 650, fill: 'forwards', easing: 'ease-out' }), 60);
   });
   const first = Math.floor(where()); await load(first, shape); document.documentElement.classList.add('ready');
   const begin = () => {
@@ -178,11 +190,11 @@ async function start() {
     if (now > settled) { frames++; since += dt; if (since > 2) { slow = frames / since < 50 ? slow + 1 : 0; frames = since = 0; if (slow > 1 && ratio > 1) { ratio = Math.max(desk ? 1 : 1.25, ratio * .82); slow = 0; settled = now + 2000; } } }
     const want = where(); open = calm.matches ? (want > .02 || entry.done ? 1 : 0) : clamp(open + dt / 1.9 * (entry.done || want > .1 ? 1 : want < .02 ? -1 : 0)); if (shown < 1) open = Math.max(open, clamp((shown - .1) / .4)); else open = 1; beat += (sound.beat() - beat) * (1 - Math.exp(-dt * (sound.beat() > beat ? 40 : 7)));
     
-    if (calm.matches || Math.abs(want - shown) > 3) { shown = want; glide = 0; } else for (let n = 0; n < 4; n++) { glide += ((want - shown) * 42 - glide * 13) * dt / 4; const top = .34 + Math.max(0, Math.abs(want - shown) - .5) * .7; glide = clamp(glide, -top, top); shown += glide * dt / 4; } // a soft spring with a speed limit, so a hard flick still gives you time to look
+    if (calm.matches || Math.abs(want - shown) > 3) { shown = want; glide = 0; } else for (let n = 0; n < 4; n++) { glide += ((want - shown) * 42 - glide * 13) * dt / 4; const top = .24 + Math.max(0, Math.abs(want - shown) - .5) * .6; glide = clamp(glide, -top, top); shown += glide * dt / 4; } // a soft spring with a speed limit, so a hard flick still gives you time to look
     shown = clamp(shown, 0, ROOMS.length - 1e-5); captions(shown);
     touch.sx += (touch.px - touch.sx) * (1 - Math.exp(-dt * 2.5)); touch.sy += (touch.py - touch.sy) * (1 - Math.exp(-dt * 2.5));
     pace += (clamp(Math.abs(scrollY - lastY) / Math.max(dt, .008) / 2600) - pace) * (1 - Math.exp(-dt * 3)); lastY = scrollY;
-    const i = Math.min(ROOMS.length - 1, Math.floor(shown)), f = shown - i, on = ROOMS[i].on, end = i === ROOMS.length - 1 || on; load(i, shape).catch(() => {});
+    const i = Math.min(ROOMS.length - 1, Math.floor(shown)), f = shown - i, on = ROOMS[i].on, end = i === ROOMS.length - 1 || on; settle(i);
     const a = view(i, f); if (!a) return; const over = end ? 0 : clamp((f - PASS) / (1 - PASS)); const b = over > 0 ? view(i + 1, f - 1) : null;
     const wave = b ? over : 0, mostlyB = wave > .5; if (wave < .98) drape(a, views[0]); if (b) drape(b, views[1]);
     ripple(mostlyB ? b : a, calm.matches ? 0 : pace, t);
@@ -202,5 +214,4 @@ async function start() {
   requestAnimationFrame(tick);
   };
   begin();
-  for (let k = 1; k < ROOMS.length; k++) await load((first + k) % ROOMS.length, shape).catch(console.error);
 }

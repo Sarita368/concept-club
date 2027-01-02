@@ -268,6 +268,9 @@ if ROOM == 'bar':
         a = math.radians(240 + i * 7.5); x, y = C[0] + math.cos(a) * 14.75, C[1] + math.sin(a) * 14.75
         lathe([(0, 0), (.24, 0), (.24, .02), (.035, .05), (.03, .7), (.05, .72)], (x, y, 0), CHROME, 28); lathe([(0, .7), (.19, .71), (.215, .75), (.21, .81), (.17, .83), (0, .83)], (x, y, 0), VELVET, 32)
     dress(C)
+    for x, y in ((-6.9, 3.3), (-3.4, .9), (.6, -.9), (-9.6, 1.4)):
+        table(x, y); lamp((x + .05, y + .1, 1.085)); coupe((x - .14, y - .05, 1.085), LILAC); tumbler((x + .15, y - .1, 1.085), AZURE, 2)
+    for d in ((-5.2, .2), (-1.2, -1.2), (-8.4, 2.6)): area((*d, 5.0), (*d, 0), .4, 90, (.5, .7, 1))
     area((0, 12.3, 4.9), (0, 7, 0), 20, 420, (.3, .6, 1), .5); area((-11, 2, 3), (0, 9, 4), 3, 300, (.1, .75, 1)); area((11, 0, 3), (0, 9, 5), 3, 300, (.45, .4, 1)); area((0, -4, 2), (0, 9, 6), 6, 160, (.5, .7, 1))
     cam_at, cam_to, lens = (-4.7, 3.3, 1.72), (1.5, 11.2, 2.15), 21
     area((-4, 3, 5), (0, 8, .6), 3, 160, (.5, .7, 1)); area((-5.5, 5.6, 4.2), (-1, 9, 1.2), 1.6, 130, (.85, .92, 1)).visible_glossy = False; area((2.5, 5.2, 4.2), (2.5, 9, 1.2), 2, 120, (.8, .86, 1)).visible_glossy = False
@@ -293,15 +296,20 @@ if ROOM == 'vip':
         for a, t in ((b0 + .5, .2), ((b0 + b1) / 2, -.15), (b1 - .5, .25)):   # cushions
             o = box((K[0] + math.cos(a) * 2.58, K[1] + math.sin(a) * 2.58, FZ + .66), (.46, .17, .42), random.choice((PEARL, ROPE, VIOLET)), (.25, 0, a + math.pi / 2 + t), .08)
         area((cx, 6.2, FZ + 4.5), (cx, 7.6, FZ), 1.2, 130, (.6, .72, 1)) if 0 else area((cx, 6.0, FZ + 4.5), (cx, 7.8, FZ), 1.2, 420, (.6, .72, 1))
-    put(16, (.2, 6.35, FZ + .491), 1.15, .2); [coupe((math.cos(a) * .5, 6.25 + math.sin(a) * .4, FZ + .491), c_) for a, c_ in ((.3, HONEY), (1.5, None), (2.7, AZURE), (4, HONEY), (5.2, LILAC))]; lamp((-.3, 6.5, FZ + .491))
-    for x in (-2.6, 2.4): stanchion(x, 4.6, FZ)
-    blob('table', 0, 6.3, FZ + .24, .5, (1.3, 1.1, .5), 9, 6, .16); lathe([(0, .46), (.85, .46), (.87, .475), (.85, .49), (0, .49)], (0, 6.3, FZ), STONE, 64)
+    for x in (-2.35, 1.95):                                  # a walkway between the booths, marked with light, out to the rail
+        box((x, 4, FZ + .004), (.035, 14.6, .008), LED)
+    for x in (-2.35, 1.95): stanchion(x, 1.2, FZ); stanchion(x, -1.4, FZ); rope((x, 1.2), (x, -1.4), FZ)
+    for x, w, ex in ((20.5, 10, 15.5), (-17, 5, -14.5)):     # the balcony carries on round both sides of the hall
+        box((x, 17.3, 7.2), (w, 11.6, .5), DARK); box((ex, 17.3, 8.05), (.04, 11.6, 1.1), GLASS); box((ex, 17.3, 8.62), (.07, 11.6, .06), STEEL); box((ex, 17.3, 6.9), (.08, 11.6, .05), LED)
+        for k in range(6): tube([(ex, 12 + k * 2, 7.1), (ex, 12 + k * 2, 8.62)], .022, ALU)
+    for x, y in ((-7, 19), (8, 21), (-5.5, 29), (9.5, 31), (-8.5, 36), (11, 38)): table(x, y); lamp((x + .1, y, 1.085)); [coupe((x + d, y - .12, 1.085), LILAC) for d in (-.12, -.02)]
+    for k in range(5): area((-6 + k * 4.5, 24 + (k % 2) * 8, 19), (-6 + k * 4.5, 24 + (k % 2) * 8, 0), .6, 620, ((.3, .6, 1), (.5, .5, 1))[k % 2])   # pools of light on the dance floor below
     blob('drop', -.2, 17, 13.6, 2.1, (1.35, 1, .8), 5.1, 6, .17, 3.9)
     for x, y, z, r, s in ((3.4, 18, 14.4, .55, 5), (-3.9, 16, 12.2, .4, 7), (1.6, 14.5, 11.5, .24, 9), (-.1, 17, 8.9, .17, 8)): blob('b', x, y, z, r, (1, 1, 1.1), s, 5, .05)
     spot((-9, 2, 20), (0, 17, 12), 3800, (.7, .88, 1), 30); stage(48); rig(48)
-    cam_at, cam_to, lens = (-1.2, 2.3, FZ + 1.62), (.5, 12, FZ + 2.35), 19
+    cam_at, cam_to, lens = (-.35, -2.3, FZ + 1.66), (.12, 12, FZ + 1.5), 19
     area((0, 1.5, FZ + 5), (0, 8, FZ), 6, 420, (.45, .6, 1))
-PORTRAIT = {'hall': ((-3.0, -5.5, 2.1), (-.9, 30, 10.2), 21), 'bar': ((-4.3, 2.9, 1.72), (-.6, 11.2, 2.75), 21), 'vip': ((-1.0, -.3, 8.95), (-2.5, 12, 10.1), 19), 'stage': ((1.0, 33, 2.0), (2.9, 66, 9.6), 21)}
+PORTRAIT = {'hall': ((-3.0, -5.5, 2.1), (-.9, 30, 10.2), 21), 'bar': ((-4.3, 2.9, 1.72), (-.6, 11.2, 2.75), 21), 'vip': ((-.35, -2.3, 8.86), (.12, 12, 9.0), 19), 'stage': ((1.0, 33, 2.0), (2.9, 66, 9.6), 21)}
 WHITE = mat('white', (.72, .76, .82), .22, rough_var=.05, scale=1.2)
 EXTRA = {}
 LINE = mat('line', emit=(.45, .68, 1), power=7); LINE2 = mat('line2', emit=(.34, .3, 1), power=7); RING = mat('ring', emit=(.8, .9, 1), power=3.2); POUR = mat('pour', emit=(.2, .13, 1), power=2.6)
@@ -371,8 +379,8 @@ W_.node_tree.nodes['Background'].inputs[0].default_value = (.01, .03, .09, 1); W
 c = bpy.data.cameras.new('c'); co = bpy.data.objects.new('c', c); S.collection.objects.link(co); S.camera = co
 if H > W: cam_at, cam_to, lens = PORTRAIT[ROOM]
 import os
-if os.environ.get('WALK'):                               # the same view from further in, at the end of the walk
-    f = (Vector(cam_to) - Vector(cam_at)).normalized() * {'hall': 5, 'bar': 3.4, 'vip': 1.3, 'stage': 7}[ROOM] * float(os.environ['WALK']); f.z *= .25
+if os.environ.get('STEP'):                               # the same view from further in, at the end of the walk
+    f = (Vector(cam_to) - Vector(cam_at)).normalized() * float(os.environ['STEP']); f.z *= .25   # metres along the walk, either way
     cam_to = tuple(Vector(cam_to) + f); cam_at = tuple(Vector(cam_at) + f)
 co.location = cam_at; co.rotation_euler = (Vector(cam_to) - Vector(cam_at)).to_track_quat('-Z', 'Y').to_euler(); c.lens = lens; c.clip_end = 400
 S.render.engine = 'CYCLES'; cy = S.cycles; cy.samples = SPP; cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.max_bounces = 7; cy.glossy_bounces = 5; cy.transmission_bounces = 6
