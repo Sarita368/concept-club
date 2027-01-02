@@ -1,21 +1,25 @@
-// One track, heard from wherever you are: a thud through the doors outside, full and bright by the stage speakers.
+// One track, heard from wherever you are: soft and muffled through the doors, full and bright by the stage speakers.
 // "DESIRES" from Pixabay. It plays from the first moment the browser allows, and stays off for
 // anyone who has pressed Mute.
 const button = document.querySelector('#sound');
-const PLACES = [ // room position, brightness in Hz, loudness, how much of the room you hear around it
-  [0, 170, .34, 0], [1, 1100, .42, .42], [1.9, 1700, .5, .36], [2.2, 2600, .5, .22], [2.9, 3000, .55, .24], [3.2, 5200, .66, .2], [3.9, 7000, .74, .18], [4.2, 15000, .9, .1], [5, 19000, 1, .05],
+// Each place: position on the journey, top end in Hz, loudness, how much of the room you hear, low cut in Hz, bass in dB.
+// The bass is held right back at the door, where a muffled track is otherwise nothing but thump, and comes in room by room.
+const PLACES = [
+  [0, 620, .42, 0, 150, -12], [1, 1400, .44, .3, 85, -10], [1.9, 2000, .47, .26, 65, -8], [2.2, 5200, .56, .18, 40, -5], [2.9, 6000, .59, .18, 38, -4.5],
+  [3.2, 8500, .7, .16, 32, -3.5], [3.9, 9500, .74, .14, 30, -3], [4.2, 15000, .84, .09, 26, -1.5], [5, 19000, .93, .05, 24, -1],
 ];
-let ctx, song, low, dry, wet, out, ear, bins, on = false, now = 0;
+let ctx, song, low, cut, bass, dry, wet, out, ear, bins, on = false, now = 0;
 function build() {
   ctx = new (window.AudioContext || window.webkitAudioContext)(); song = new Audio(`${import.meta.env.BASE_URL}desires.mp3`); song.loop = true; song.preload = 'auto';
-  low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 170, Q: .8 }); dry = ctx.createGain(); wet = ctx.createGain(); out = ctx.createGain(); out.gain.value = 0; ear = new AnalyserNode(ctx, { fftSize: 1024, smoothingTimeConstant: .3 }); bins = new Uint8Array(ear.frequencyBinCount);
+  low = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 620, Q: -2 }); cut = new BiquadFilterNode(ctx, { type: 'highpass', frequency: 150, Q: -3 }); bass = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: 140, gain: -12 }); dry = ctx.createGain(); dry.gain.value = PLACES[0][2]; wet = ctx.createGain(); wet.gain.value = 0; out = ctx.createGain(); out.gain.value = 0; ear = new AnalyserNode(ctx, { fftSize: 1024, smoothingTimeConstant: .3 }); bins = new Uint8Array(ear.frequencyBinCount);
   const n = ctx.sampleRate * 2.2, b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2; }
   const hall = new ConvolverNode(ctx, { buffer: b }), src = ctx.createMediaElementSource(song), safe = new DynamicsCompressorNode(ctx, { threshold: -10, ratio: 6 });
-  src.connect(ear); src.connect(low); low.connect(dry).connect(out); low.connect(hall).connect(wet).connect(out); out.connect(safe).connect(ctx.destination);
+  src.connect(ear); src.connect(low).connect(cut).connect(bass); bass.connect(dry).connect(out); bass.connect(hall).connect(wet).connect(out); out.connect(safe).connect(ctx.destination);
 }
 function tell() { button.textContent = on ? 'Mute' : 'Play music'; }
 async function play(want) {
-  try { if (!ctx) build(); on = want; tell(); if (on) { await Promise.race([ctx.resume(), new Promise((_, no) => setTimeout(no, 1500))]); await song.play(); } out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .15); if (!on) setTimeout(() => on || song.pause(), 700); }
+  try { if (!ctx) build(); on = want; tell(); if (on) { await Promise.race([ctx.resume(), new Promise((_, no) => setTimeout(no, 1500))]); await song.play(); } out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, on ? .9 : .15); // drifts in, never bursts in
+     if (!on) setTimeout(() => on || song.pause(), 700); }
   catch { on = false; tell(); }
 }
 const memory = { get muted() { try { return localStorage.getItem('muted') === '1'; } catch { return this.now; } }, set muted(v) { this.now = v; try { localStorage.setItem('muted', v ? '1' : '0'); } catch {} }, now: false };
@@ -46,7 +50,8 @@ export const sound = {
   at(p, open) {
     if (!ctx || !on || performance.now() - now < 60) return; now = performance.now(); if (p < 1) p = Math.max(p, open * .55);
     let k = 1; while (k < PLACES.length - 1 && PLACES[k][0] < p) k++; const a = PLACES[k - 1], b = PLACES[k], m = Math.min(1, Math.max(0, (p - a[0]) / (b[0] - a[0]))), t = ctx.currentTime;
-    low.frequency.setTargetAtTime(a[1] * (b[1] / a[1]) ** m, t, .18); dry.gain.setTargetAtTime(a[2] + (b[2] - a[2]) * m, t, .2); wet.gain.setTargetAtTime((a[3] + (b[3] - a[3]) * m) * .6, t, .2);
+    const mix = (n) => a[n] + (b[n] - a[n]) * m;
+    low.frequency.setTargetAtTime(a[1] * (b[1] / a[1]) ** m, t, .18); dry.gain.setTargetAtTime(mix(2), t, .2); wet.gain.setTargetAtTime(mix(3) * .6, t, .2); cut.frequency.setTargetAtTime(mix(4), t, .2); bass.gain.setTargetAtTime(mix(5), t, .2);
   },
   beat() { if (!ctx || !on) return 0; ear.getByteFrequencyData(bins); return Math.max(0, (bins[1] + bins[2]) / 510 - .62) * 2.4; },
 };
