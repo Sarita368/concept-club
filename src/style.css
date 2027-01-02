@@ -448,3 +448,10 @@ body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 .top .btn-main{box-shadow:0 1px 10px #0b1c3a59}
 
 .ready .credit{opacity:1}.credit{opacity:0;transition:opacity .8s;padding:.35rem .8rem;margin:-.35rem -.8rem;border-radius:99px;background:#050a14c0}
+
+/* The doors are shut: the page waits for the scanner, which glows to show it is the way in */
+.locked{overflow:hidden;overscroll-behavior:none}.locked canvas{touch-action:none}
+#pad::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 3px var(--frost),inset 0 0 22px #aec6ff99;opacity:0}
+.locked #pad:not(.on)::after{animation:invite 2.6s ease-in-out infinite}.locked #pad.nudge:not(.on)::after{animation:invite .65s ease-in-out infinite}
+@keyframes invite{50%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.locked #pad:not(.on)::after{animation:none;opacity:.7}}

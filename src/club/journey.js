@@ -176,7 +176,7 @@ async function start() {
   // ---- each frame
   resize(); addEventListener('resize', () => { const was = shape; resize(); if (shape !== was) centre = -1; });
   for (const a of links) a.addEventListener('click', async (e) => { // straight to a room: dip to dark, rather than racing through everything between
-    e.preventDefault(); const go = () => { scrollTo(0, document.querySelector(a.hash).offsetTop + (a.hash === '#door' ? 0 : innerHeight * .25)); shown = where(); glide = 0; };
+    e.preventDefault(); if (a.hash !== '#door') { entry.free = true; entry.lock(false); } const go = () => { scrollTo(0, document.querySelector(a.hash).offsetTop + (a.hash === '#door' ? 0 : innerHeight * .25)); shown = where(); glide = 0; };
     if (calm.matches) { go(); return; }
     await canvas.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards', easing: 'ease-in' }).finished; go(); await load(ROOMS.findIndex((R) => R.id === (a.hash === '#balcony' ? 'vip' : a.hash.slice(1))), shape).catch(() => {}); setTimeout(() => canvas.animate({ opacity: [0, 1] }, { duration: 650, fill: 'forwards', easing: 'ease-out' }), 60);
   });
@@ -187,7 +187,7 @@ async function start() {
     requestAnimationFrame(tick); if (document.hidden) { last = now; return; } const dt = Math.min(.05, (now - last) / 1000); last = now; const t = calm.matches ? 0 : now / 1000; resize();
     // drop a little sharpness only if the device is steadily struggling
     if (now > settled) { frames++; since += dt; if (since > 2) { slow = frames / since < 50 ? slow + 1 : 0; frames = since = 0; if (slow > 1 && ratio > 1) { ratio = Math.max(desk ? 1 : 1.25, ratio * .82); slow = 0; settled = now + 2000; } } }
-    const want = where(); open = calm.matches ? (want > .02 || entry.done ? 1 : 0) : clamp(open + dt / 1.9 * (entry.done || want > .1 ? 1 : want < .02 ? -1 : 0)); if (shown < 1) open = Math.max(open, clamp((shown - .1) / .4)); else open = 1; beat += (sound.beat() - beat) * (1 - Math.exp(-dt * (sound.beat() > beat ? 40 : 7)));
+    const want = where(); entry.lock(!entry.free && !entry.done && want < .02); if (want > .05) entry.free = true; open = calm.matches ? (want > .02 || entry.done ? 1 : 0) : clamp(open + dt / 1.9 * (entry.done || want > .1 ? 1 : want < .02 ? -1 : 0)); if (shown < 1) open = Math.max(open, clamp((shown - .1) / .4)); else open = 1; beat += (sound.beat() - beat) * (1 - Math.exp(-dt * (sound.beat() > beat ? 40 : 7)));
     
     if (calm.matches || Math.abs(want - shown) > 3) { shown = want; glide = 0; } else for (let n = 0; n < 4; n++) { glide += ((want - shown) * 42 - glide * 13) * dt / 4; const top = .24 + Math.max(0, Math.abs(want - shown) - .5) * .6; glide = clamp(glide, -top, top); shown += glide * dt / 4; } // a soft spring with a speed limit, so a hard flick still gives you time to look
     shown = clamp(shown, 0, ROOMS.length - 1e-5); captions(shown);

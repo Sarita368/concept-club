@@ -2,7 +2,7 @@
 
 A night-club website concept by [Bescode](https://bescode.co.uk). Liquid State is not a real venue.
 
-You scan in at a white doorway, then scroll through one huge building: the hall, the bar, the balcony and the
+You scan in at a white doorway, the only way through the doors, then scroll through one huge building: the hall, the bar, the balcony and the
 stage. Liquid chrome covers every floor. It ripples when touched, rises as you scroll, fills the room to the
 ceiling and lifts away to show the next one.
 
@@ -58,7 +58,7 @@ The fingerprint scanner is only for show. Nothing is read.
 ## Accessibility
 
 - With reduced motion on, rooms fade from one to the next, and nothing sways, rises or ripples by itself.
-- The scanner works with one press from a keyboard, and scrolling walks in without it.
+- The scanner works with one press from a keyboard, and the room links skip past it.
 - Sound is off until the visitor scans in or presses Play music, and Mute is always on screen.
 - Lights swell with the music at partial contrast. Keep it that way: no strobing.
 - Without WebGL 2, the rooms are shown as still pictures.
