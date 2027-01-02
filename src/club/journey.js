@@ -21,7 +21,7 @@ const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelect
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
-const canvas = $('#c'), sections = $$('section'), says = $$('.say'), links = $$('nav a'), credit = $('.credit');
+const canvas = $('#c'), sections = $$('section'), says = $$('.say'), links = $$('nav a');
 const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
 if (gl && (gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))) start().catch(flat); else flat();
 
@@ -53,7 +53,6 @@ function captions(p) {
   });
   const at = !last && !on && f > PASS + .1 ? i + 1 : i;
   links.forEach((a, k) => (k === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
-  const c = last ? ease(f * 3) : 0; credit.style.opacity = c; credit.style.visibility = c > .01 ? 'visible' : 'hidden';
 }
 
 async function start() {

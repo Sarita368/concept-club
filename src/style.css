@@ -37,7 +37,7 @@ section:last-child{height:480lvh}
 .say::before{content:"";position:absolute;z-index:-1;inset:-4rem -5rem -4rem -4rem;background:radial-gradient(closest-side,#02060fb8,#02060f00);pointer-events:none}
 h1,h2{font-weight:600;font-size:clamp(2.3rem,5vw,3.9rem);line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
 .say p{margin-top:.8rem;font-weight:600;font-size:clamp(1rem,1.3vw,1.15rem);color:var(--ice);max-width:27rem}
-.credit{position:fixed;z-index:3;right:var(--edge);bottom:max(2rem,env(safe-area-inset-bottom));font-size:.875rem;color:var(--ice);text-shadow:0 0 12px #000;opacity:0;visibility:hidden}
+.credit{position:fixed;z-index:3;right:var(--edge);bottom:max(2rem,env(safe-area-inset-bottom));font-size:.875rem;color:var(--ice);text-shadow:0 0 3px #06102499,0 0 12px #061024;font-weight:600}
 .credit a{color:inherit;font-weight:700;text-decoration:none}.credit b{color:var(--lilac)}
 #load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:1.4rem;transition:opacity .8s;z-index:4;pointer-events:none}
 #load svg{width:min(60vw,19rem)}#load i{display:block;width:min(60vw,19rem);height:3px;border-radius:3px;background:#ffffff26;overflow:hidden}
@@ -446,3 +446,5 @@ body:has(#nl-badge-frame) .credit{bottom:4.5rem}
 .logo-top,nav a::after{filter:drop-shadow(0 0 5px #0b1c3acc)}
 
 .top .btn-main{box-shadow:0 1px 10px #0b1c3a59}
+
+.ready .credit{opacity:1}.credit{opacity:0;transition:opacity .8s;padding:.35rem .8rem;margin:-.35rem -.8rem;border-radius:99px;background:#050a14c0}
